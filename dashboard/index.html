@@ -1,54 +1,93 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="pt-BR">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Modpack Observatory — Dashboard</title>
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<link rel="alternate icon" href="app.ico">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
 <header class="topbar">
-  <div class="brand">Modpack Observatory</div>
-  <div class="session-controls">
-    <label>Session <input type="file" id="filePicker" accept=".jsonl,.log"></label>
-    <button id="loadApiBtn" type="button">Load via local API</button>
-    <select id="apiSessionSelect" aria-label="API session"></select>
-    <span id="sessionLabel" class="muted">no session loaded</span>
-    <span id="recBadge" class="badge">Offline</span>
-    <button id="exportBtn" type="button">Export selection (JSON)</button>
+  <div class="topbar-row">
+    <div class="brand-cluster">
+      <button id="toggleSidebarBtn" class="icon-btn" type="button" title="Recolher ou expandir menu lateral" data-tip="Recolhe ou expande o menu de abas na lateral esquerda para ganhar espaço na tela.">☰</button>
+      <img src="icon.svg" class="brand-icon" alt="Modpack Observatory">
+      <div class="brand-text">
+        <div class="brand">Modpack Observatory</div>
+        <div id="sessionLabel" class="muted session-sub">no session loaded</div>
+      </div>
+      <span id="recBadge" class="badge" data-tip="Origem dos dados carregados atualmente (sessão local, sintética ou API).">Offline</span>
+      <button id="mcStatusBadge" class="mc-pill idle" type="button" data-tip="Detector automático de processos Minecraft (Java/Forge/Fabric/NeoForge) em execução nesta máquina.">
+        <span class="mc-dot"></span>
+        <span id="mcStatusText">Procurando Minecraft…</span>
+      </button>
+      <button id="rescanMcBtn" class="btn-ghost" type="button" data-tip="Reescanear processos Java em execução para detectar instâncias do Minecraft.">↻ Detectar</button>
+    </div>
+
+    <div class="session-controls">
+      <label class="file-btn" data-tip="Abrir um arquivo de sessão .jsonl ou .log do seu computador.">
+        <span>📂 Abrir .jsonl</span>
+        <input type="file" id="filePicker" accept=".jsonl,.log">
+      </label>
+      <div class="api-picker-group">
+        <select id="apiSessionSelect" aria-label="API session" data-tip="Sessões detectadas pela API local (pasta sessions/ ou examples/)."></select>
+        <button id="loadApiBtn" type="button" data-tip="Carregar a sessão selecionada a partir da API local.">Carregar</button>
+      </div>
+      <button id="exportBtn" type="button" data-tip="Exportar os eventos filtrados atualmente para um arquivo JSON.">Exportar JSON</button>
+      <button id="toggleInspectorBtn" class="btn-ghost" type="button" data-tip="Mostrar ou ocultar o painel direito de inspeção detalhada (Inspector).">Inspector ◧</button>
+    </div>
   </div>
+
   <div class="kpis" id="kpis">
-    <span>FPS <b id="kpiFps">—</b></span>
-    <span>p99 frame <b id="kpiP99">—</b></span>
-    <span>MSPT <b id="kpiMspt">—</b></span>
-    <span>CPU <b id="kpiCpu">not measured</b></span>
-    <span>GPU <b id="kpiGpu">not measured</b></span>
-    <span>Heap <b id="kpiHeap">—</b></span>
-    <span>RSS <b id="kpiRss">not measured</b></span>
-    <span>VRAM <b id="kpiVram">not measured</b></span>
-    <span>Dropped <b id="kpiDropped">—</b></span>
+    <div class="kpi-item" data-tip="Taxa média de quadros por segundo no intervalo selecionado (medida via eventos frame)."><span>FPS</span><b id="kpiFps">—</b></div>
+    <div class="kpi-item" data-tip="99º percentil do tempo de frame: indica a severidade dos piores engasgos (ideal < 16.7 ms a 60 FPS)."><span>p99 frame</span><b id="kpiP99">—</b></div>
+    <div class="kpi-item" data-tip="Milliseconds Per Tick mediano do servidor: acima de 50 ms significa TPS caindo abaixo de 20."><span>MSPT</span><b id="kpiMspt">—</b></div>
+    <div class="kpi-item" data-tip="Uso de CPU por thread (medido apenas quando há eventos span com cpu_ms)."><span>CPU</span><b id="kpiCpu">not measured</b></div>
+    <div class="kpi-item" data-tip="95º percentil de tempo de GPU medido por timer queries OpenGL."><span>GPU</span><b id="kpiGpu">not measured</b></div>
+    <div class="kpi-item" data-tip="Último uso de memória Heap da JVM em megabytes."><span>Heap</span><b id="kpiHeap">—</b></div>
+    <div class="kpi-item" data-tip="Memória física total (Resident Set Size) do processo Java."><span>RSS</span><b id="kpiRss">not measured</b></div>
+    <div class="kpi-item" data-tip="Memória de vídeo (VRAM) reportada na sessão."><span>VRAM</span><b id="kpiVram">not measured</b></div>
+    <div class="kpi-item" data-tip="Eventos descartados pelo ring buffer quando há sobrecarga."><span>Dropped</span><b id="kpiDropped">—</b></div>
   </div>
 </header>
-<div class="layout">
+
+<div class="layout" id="appLayout">
   <nav class="sidebar" id="nav" aria-label="Pages"></nav>
+
   <main class="content">
     <section class="timerange">
-      <label>Time range (s)
-        <input type="number" id="rangeFrom" value="0" min="0" step="1"> –
-        <input type="number" id="rangeTo" value="30" min="0" step="1">
+      <label data-tip="Início e fim do recorte temporal (em segundos a partir do início da sessão).">Time range (s)
+        <span class="range-pair">
+          <input type="number" id="rangeFrom" value="0" min="0" step="1">
+          <span>–</span>
+          <input type="number" id="rangeTo" value="30" min="0" step="1">
+        </span>
       </label>
-      <label>Mod filter <input type="text" id="modFilter" placeholder="mod id…"></label>
-      <label>Thread filter <input type="text" id="threadFilter" placeholder="thread name…"></label>
-      <button id="applyRangeBtn" type="button">Apply range / filters</button>
-      <span id="rangeNote" class="muted"></span>
+      <label data-tip="Filtrar eventos por ID exato de um mod (ex: create, minecraft).">Mod filter
+        <input type="text" id="modFilter" placeholder="mod id…">
+      </label>
+      <label data-tip="Filtrar eventos por trecho do nome da thread (ex: Render, Server).">Thread filter
+        <input type="text" id="threadFilter" placeholder="thread name…">
+      </label>
+      <button id="applyRangeBtn" class="btn-primary" type="button">Aplicar filtros</button>
+      <span id="rangeNote" class="muted range-note"></span>
     </section>
+    <div id="pageHeader" class="page-header"></div>
     <div id="page"></div>
   </main>
+
   <aside class="inspector" id="inspector">
-    <h2>Inspector</h2>
-    <div id="inspectorBody"><p class="muted">Select a frame, incident or row to inspect it here.</p></div>
+    <div class="inspector-hdr">
+      <h2>Inspector</h2>
+      <button id="closeInspectorBtn" class="btn-ghost btn-sm" type="button" title="Fechar painel Inspector">✕</button>
+    </div>
+    <div id="inspectorBody"><p class="muted">Clique em um frame, incidente ou linha da tabela para inspecionar o evento completo aqui.</p></div>
   </aside>
 </div>
+
+<div id="hoverTooltip" class="hover-tooltip" role="tooltip" hidden></div>
 <script src="app.js"></script>
 </body>
 </html>

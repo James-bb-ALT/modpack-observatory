@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#132238"/>
+      <stop offset="100%" stop-color="#0b121c"/>
+    </linearGradient>
+    <linearGradient id="ring" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#4ade80"/>
+      <stop offset="100%" stop-color="#38bdf8"/>
+    </linearGradient>
+  </defs>
+  <rect x="6" y="6" width="116" height="116" rx="26" fill="url(#bg)" stroke="#2c4463" stroke-width="4"/>
+  <!-- Outer observatory radar ring -->
+  <circle cx="64" cy="64" r="38" fill="none" stroke="url(#ring)" stroke-width="5.5" stroke-dasharray="180 28" stroke-linecap="round"/>
+  <!-- Isometric Minecraft-style block in center -->
+  <polygon points="64,34 90,48 64,62 38,48" fill="#4ade80"/>
+  <polygon points="38,48 64,62 64,92 38,78" fill="#1e8a52"/>
+  <polygon points="64,62 90,48 90,78 64,92" fill="#15603b"/>
+  <!-- Telemetry pulse line across lens -->
+  <polyline points="20,66 42,66 50,52 58,76 66,44 74,68 82,60 108,60"
+            fill="none" stroke="#e0f2fe" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

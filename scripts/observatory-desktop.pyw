@@ -35,6 +35,8 @@ STATIC_FILES = {
     "/index.html": "index.html",
     "/app.js": "app.js",
     "/styles.css": "styles.css",
+    "/icon.svg": "icon.svg",
+    "/app.ico": "app.ico",
 }
 
 
@@ -98,17 +100,28 @@ def main() -> int:
 
     import webview  # imported here so --smoke needs no GUI
 
+    if sys.platform == "win32":
+        try:
+            import ctypes
+            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(
+                "dev.observatory.ModpackObservatory"
+            )
+        except Exception:
+            pass
+
     server, port = start_server()
     url = f"http://127.0.0.1:{port}/"
+    ico = DASHBOARD_DIR / "app.ico"
     try:
         webview.create_window(
             "Modpack Observatory",
             url,
             width=1360,
             height=860,
-            min_size=(960, 640),
+            min_size=(900, 600),
+            background_color="#0f1216",
         )
-        webview.start()
+        webview.start(icon=str(ico) if ico.is_file() else None)
     finally:
         server.shutdown()
         server.server_close()

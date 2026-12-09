@@ -10,10 +10,43 @@ const PAGES = ["Overview", "Frame Inspector", "Timeline", "CPU/Threads", "Mods",
   "Mixins/Events", "Incidents", "Benchmark Lab", "Performance/Comparison",
   "Bisect", "Settings"];
 const PARTIAL_PAGES = new Set([]);
-// M7: every page now renders real data or a specific honest empty state
-// (CPU/Threads flamegraph, Timeline, Performance/Comparison, Benchmark
-// Lab, Bisect and Settings were the last placeholders). PARTIAL_PAGES is
-// kept (empty) so the nav badge logic still works if a page regresses.
+
+const NAV_GROUPS = [
+  { id: "overview", title: "Visão Geral", items: ["Overview", "Timeline", "Incidents"] },
+  { id: "cpu", title: "Frames & CPU", items: ["Frame Inspector", "CPU/Threads", "Startup"] },
+  { id: "memgpu", title: "Memória & GPU", items: ["Memory", "GPU/Render"] },
+  { id: "world", title: "Mundo & Mods", items: ["Mods", "Worldgen", "Entities/Ticks", "Mixins/Events", "Network/I/O"] },
+  { id: "lab", title: "Lab & Config", items: ["Benchmark Lab", "Performance/Comparison", "Bisect", "Settings"] },
+];
+
+const PAGE_META = {
+  "Overview": { icon: "📊", label: "Overview", tip: "Resumo da sessão e detecção do Minecraft: KPIs de FPS/MSPT/memória, cobertura do que foi medido, mods mais ativos e piores frames." },
+  "Frame Inspector": { icon: "🎞️", label: "Frame Inspector", tip: "Análise de quadros individuais: gráfico de frametime, histograma de engasgos (>33 ms / >50 ms) e lista dos piores frames." },
+  "Timeline": { icon: "⏱️", label: "Timeline", tip: "Linha do tempo unificada de frames, ticks, GC, worldgen e incidentes para dar zoom e aplicar o intervalo global." },
+  "CPU/Threads": { icon: "🔥", label: "CPU / Threads", tip: "Flamegraph top-down e bottom-up por thread, contenção de locks e fluxos assíncronos (requer eventos span)." },
+  "Startup": { icon: "🚀", label: "Startup", tip: "Waterfall do boot do modpack (fases medidas vs não observadas antes do mod) e comparação cold vs warm start." },
+  "Memory": { icon: "🧠", label: "Memory", tip: "Uso de Heap, RSS, memória nativa e VRAM ao longo do tempo, pausas de GC, taxa de alocação e suspeitos de memory leak." },
+  "GPU/Render": { icon: "🎮", label: "GPU / Render", tip: "Timer queries OpenGL da GPU, recursos gráficos abertos/órfãos e diagnóstico de gargalo CPU-bound vs GPU-bound." },
+  "Mods": { icon: "🧩", label: "Mods", tip: "Ranking dos mods por atividade registrada, impacto no startup, quantidade de mixins e tempo gasto com entidades." },
+  "Worldgen": { icon: "🗺️", label: "Worldgen", tip: "Custo de geração de chunks e features por dimensão/estágio, mapa de calor espacial, LOD e duplicidade." },
+  "Entities/Ticks": { icon: "👾", label: "Entities / Ticks", tip: "Entidades e block entities mais pesadas, tempo gasto com IA/pathfinding e ticks acima de 50 ms." },
+  "Mixins/Events": { icon: "🧬", label: "Mixins / Events", tip: "Índice de transformações Mixin, sobreposições de mods (Redirect/Overwrite), falhas e listeners pesados no EventBus." },
+  "Network/I/O": { icon: "🌐", label: "Network / I/O", tip: "Tráfego por canal de rede, detecção de spam de pacotes, travamentos de leitura de região em disco e spam no log." },
+  "Incidents": { icon: "🚨", label: "Incidents", tip: "Crashes, OOMs, freezes e deadlocks com janela T-minus de 60s, árvore de causa raiz e exportação de bundle." },
+  "Benchmark Lab": { icon: "🧪", label: "Benchmark Lab", tip: "Cenários reproduzíveis B01–B18 e carregamento de relatórios JSON gerados pelo executor de benchmark." },
+  "Performance/Comparison": { icon: "⚖️", label: "Comparison", tip: "Comparação lado a lado entre duas sessões (baseline vs candidata) com deltas percentuais e gates PASS/FAIL." },
+  "Bisect": { icon: "🔍", label: "Bisect", tip: "Isolamento automático (ddmin) para identificar o menor conjunto de mods responsável por falha ou regressão." },
+  "Settings": { icon: "⚙️", label: "Settings", tip: "Perfis de coleta (Off, Passive, Balanced, DeepTrace), limites de diagnóstico, retenção e política de privacidade." },
+};
+
+function safeStorageGet(k, fallback) {
+  try { return (typeof localStorage !== "undefined" && localStorage.getItem(k)) || fallback; }
+  catch { return fallback; }
+}
+function safeStorageSet(k, v) {
+  try { if (typeof localStorage !== "undefined") localStorage.setItem(k, v); }
+  catch {}
+}
 
 let state = { events: [], sessionId: null, synthetic: false, page: "Overview",
   rangeFrom: 0, rangeTo: 30, modFilter: "", threadFilter: "", selected: null,
@@ -25,7 +58,9 @@ let state = { events: [], sessionId: null, synthetic: false, page: "Overview",
   tlFrom: null, tlTo: null,
   labReport: null, labReportName: null,
   bisectPlan: null, bisectPlanName: null, bisectRuns: null, bisectRunsName: null,
-  settingsProfile: "Passive", settingsRetentionDays: 30, settingsRedact: true };
+  settingsProfile: "Passive", settingsRetentionDays: 30, settingsRedact: true,
+  mcInstances: [], mcLastScan: null,
+  collapsedGroups: new Set(JSON.parse(safeStorageGet("obs_collapsed_groups", "[]"))) };
 
 const $ = (id) => document.getElementById(id);
 const fmt = (n, d = 2) => (n === null || n === undefined || Number.isNaN(n)) ? "—" : Number(n).toFixed(d);
@@ -398,6 +433,36 @@ function incidentStats(evs) {
     lastGap: endA ? (endA.last_event_gap_s ?? null) : null };
 }
 
+function renderMinecraftCard() {
+  const list = state.mcInstances || [];
+  if (!list.length) {
+    return `<div class="card"><h3>Minecraft em Execução (Detecção Automática)</h3>
+      <p class="muted">Nenhuma instância do Minecraft (Java/Forge/Fabric/NeoForge) detectada em execução neste momento.${state.mcLastScan ? ` Última verificação: ${esc(state.mcLastScan)}.` : ""}</p>
+      <p><button type="button" data-mc-rescan="1">↻ Verificar novamente</button></p></div>`;
+  }
+  const rows = list.map((inst) => {
+    const loaderTxt = [inst.loader, inst.loader_version].filter(Boolean).join(" ");
+    const memTxt = inst.xmx_mb ? ` · -Xmx ${inst.xmx_mb} MB` : "";
+    const modBadge = inst.observatory_mod ? kindBadge("measured") : `<span class="badge">mod observatory ausente</span>`;
+    const sessBtns = (inst.sessions || []).slice(0, 3).map((sf) =>
+      `<button type="button" class="btn-primary btn-sm" data-mc-pid="${inst.pid}" data-mc-file="${esc(sf.rel)}">Carregar ${esc(sf.file)}</button>`
+    ).join(" ");
+    return `<div class="mc-inst-row">
+      <div class="mc-inst-meta">
+        <div><b>${esc(inst.instance_name)}</b> <span class="badge kind-measured">${esc(inst.kind)}</span> ${modBadge}</div>
+        <div class="muted">${esc(inst.launcher)} · MC ${esc(inst.mc_version || "?")} · ${esc(loaderTxt)} · PID ${inst.pid}${memTxt}</div>
+        ${inst.game_dir ? `<div class="muted" style="font-size:11.5px">${esc(inst.game_dir)}</div>` : ""}
+      </div>
+      <div class="mc-inst-actions">
+        ${sessBtns || `<span class="muted">Nenhuma sessão .jsonl na pasta desta instância</span>`}
+      </div>
+    </div>`;
+  }).join("");
+  return `<div class="card mc-card"><h3>Minecraft em Execução (${list.length} detectada${list.length > 1 ? "s" : ""})</h3>
+    ${rows}
+    <p style="margin-top:8px;margin-bottom:0"><button type="button" class="btn-sm" data-mc-rescan="1">↻ Atualizar detecção</button></p></div>`;
+}
+
 function renderOverview(s) {
   const topMods = Object.entries(s.mods).sort((a, b) => b[1] - a[1]).slice(0, 10);
   const worst = [...s.evs].filter((e) => e.event_type === "frame")
@@ -421,7 +486,8 @@ function renderOverview(s) {
   const deadlocks = s.evs.filter((e) => e.event_type === "cpu.deadlock").length;
   const g = gpuStats(s.evs);
   const m = memStats(s.evs);
-  return `<div class="card"><h3>KPIs (selected range ${state.rangeFrom}–${state.rangeTo}s)</h3>
+  return `${renderMinecraftCard()}
+  <div class="card"><h3>KPIs (selected range ${state.rangeFrom}–${state.rangeTo}s)</h3>
     <p>Frames: ${s.frames.length} · median ${fmt(s.p50)} ms · p95 ${fmt(s.p95)} ms · p99 ${fmt(s.p99)} ms · max ${fmt(s.max)} ms</p>
     <p>MSPT median: ${fmt(s.mspt)} ms · p99 ${fmt(s.msptP99)} ms · Heap last: ${fmt(s.heapLast, 0)} MB (max ${fmt(s.heapMax, 0)} MB)</p>
     <p>GPU p95: ${s.gpuP95 === null ? "<b>not measured</b> (no timer queries)" : fmt(s.gpuP95) + " ms"} · RSS last: ${s.rssLast === null ? "<b>not measured</b>" : fmt(s.rssLast, 0) + " MB"} · VRAM last: ${s.vramLast === null ? "<b>not measured</b>" : fmt(s.vramLast, 0) + " MB"} · CPU per-thread: <b>not measured</b> in this slice.</p></div>
@@ -1317,9 +1383,31 @@ function renderPartial(page) {
   <p>This page is part of the full dashboard spec (§5.3) but has no real data source in this slice, so it shows an honest empty state instead of fake data. No page in the current nav reaches this fallback — if you see it, the page name is unknown.</p></div>`;
 }
 
+function renderPageHeader() {
+  const hdr = $("pageHeader");
+  if (!hdr) return;
+  const meta = PAGE_META[state.page] || { icon: "📄", label: state.page, tip: "" };
+  hdr.innerHTML = `<h1><span>${meta.icon}</span> ${esc(meta.label)}</h1>` +
+    (meta.tip ? `<p class="page-desc">${esc(meta.tip)}</p>` : "");
+  const badge = $("recBadge");
+  if (badge) {
+    if (!state.events.length) {
+      badge.textContent = "Offline";
+      badge.className = "badge";
+    } else if (state.synthetic) {
+      badge.textContent = "Sintético";
+      badge.className = "badge kind-sampled";
+    } else {
+      badge.textContent = "Sessão Real";
+      badge.className = "badge kind-measured";
+    }
+  }
+}
+
 function render() {
   const s = stats();
   renderKpis(s);
+  renderPageHeader();
   const page = $("page");
   let html = "";
   if (state.page === "Overview") html = renderOverview(s);
@@ -1577,6 +1665,19 @@ function render() {
       URL.revokeObjectURL(a.href);
     });
   }
+  page.querySelectorAll("[data-mc-rescan]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      refreshMinecraftInstances().catch(() => {});
+    });
+  });
+  page.querySelectorAll("[data-mc-pid]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      loadInstanceSession(Number(btn.dataset.mcPid), btn.dataset.mcFile).catch((err) => {
+        const rn = $("rangeNote");
+        if (rn) rn.textContent = "Erro ao carregar sessão da instância: " + err.message;
+      });
+    });
+  });
   page.querySelectorAll("tr[data-seq]").forEach((tr) => {
     tr.addEventListener("click", () => {
       const ev = state.events.find((e) => e.sequence === Number(tr.dataset.seq));
@@ -1609,17 +1710,45 @@ function render() {
 
 function buildNav() {
   const nav = $("nav");
-  PAGES.forEach((p) => {
-    const b = document.createElement("button");
-    b.type = "button"; b.textContent = p + (PARTIAL_PAGES.has(p) ? " *" : "");
-    b.className = p === state.page ? "active" : "";
-    b.addEventListener("click", () => { state.page = p; buildNav(); render(); });
-    nav.appendChild(b);
+  nav.innerHTML = "";
+  NAV_GROUPS.forEach((grp) => {
+    const wrap = document.createElement("div");
+    const isCollapsed = state.collapsedGroups && state.collapsedGroups.has(grp.id);
+    wrap.className = "nav-group" + (isCollapsed ? " collapsed" : "");
+
+    const hdr = document.createElement("button");
+    hdr.type = "button";
+    hdr.className = "nav-group-hdr";
+    hdr.innerHTML = `<span class="nav-group-title">${esc(grp.title)}</span><span>${isCollapsed ? "▸" : "▾"}</span>`;
+    hdr.addEventListener("click", () => {
+      if (state.collapsedGroups.has(grp.id)) state.collapsedGroups.delete(grp.id);
+      else state.collapsedGroups.add(grp.id);
+      safeStorageSet("obs_collapsed_groups", JSON.stringify([...state.collapsedGroups]));
+      buildNav();
+    });
+    wrap.appendChild(hdr);
+
+    const itemsBox = document.createElement("div");
+    itemsBox.className = "nav-group-items";
+    grp.items.forEach((p) => {
+      if (!PAGES.includes(p)) return;
+      const meta = PAGE_META[p] || { icon: "•", label: p, tip: "" };
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "nav-item" + (p === state.page ? " active" : "");
+      b.title = meta.tip || p;
+      b.dataset.tip = meta.tip || p;
+      b.innerHTML = `<span class="nav-ico">${meta.icon}</span><span class="nav-lbl">${esc(meta.label)}${PARTIAL_PAGES.has(p) ? " *" : ""}</span>`;
+      b.addEventListener("click", () => {
+        state.page = p;
+        buildNav();
+        render();
+      });
+      itemsBox.appendChild(b);
+    });
+    wrap.appendChild(itemsBox);
+    nav.appendChild(wrap);
   });
-  const note = document.createElement("p");
-  note.className = "muted";
-  note.textContent = "* partial / honest empty state in this slice";
-  nav.appendChild(note);
 }
 
 function parseSessionText(text) {
@@ -1638,43 +1767,173 @@ function parseSessionText(text) {
   const span = (events[events.length - 1].ts_ns - state.t0) / 1e9;
   state.rangeFrom = 0; state.rangeTo = Math.max(1, Math.ceil(span));
   $("rangeFrom").value = 0; $("rangeTo").value = state.rangeTo;
-  $("rangeNote").textContent = `loaded ${events.length} events, ${malformed} malformed lines ignored, span ${span.toFixed(1)}s`;
+  $("rangeNote").textContent = `carregados ${events.length} eventos (${malformed} linhas inválidas ignoradas) · duração ${span.toFixed(1)}s`;
   render();
 }
 
-async function loadApiSessions() {
-  const token = sessionStorage.getItem("obs_token") || "";
+async function loadSessionById(sid) {
+  const res = await fetch(`/v1/sessions/${encodeURIComponent(sid)}/events`);
+  if (!res.ok) throw new Error(`API ${res.status}`);
+  const text = await res.text();
+  parseSessionText(text);
+}
+
+async function loadInstanceSession(pid, relFile) {
+  const res = await fetch(`/v1/instances/session?pid=${encodeURIComponent(pid)}&file=${encodeURIComponent(relFile)}`);
+  if (!res.ok) throw new Error(`API ${res.status}`);
+  parseSessionText(await res.text());
+}
+
+async function loadApiSessions(loadSelected = true) {
+  const token = (typeof sessionStorage !== "undefined" && sessionStorage.getItem("obs_token")) || "";
   const res = await fetch("/v1/sessions", { headers: token ? { "X-Observatory-Token": token } : {} });
   if (!res.ok) throw new Error(`API ${res.status}`);
   const data = await res.json();
   const sel = $("apiSessionSelect");
+  const prev = sel.value;
   sel.innerHTML = "";
   data.sessions.forEach((s) => {
     const o = document.createElement("option");
-    o.value = s.id; o.textContent = `${s.id} (${s.events} events)`;
+    o.value = s.id;
+    o.textContent = `${s.file || s.id} (${s.events} ev)`;
     sel.appendChild(o);
   });
-  if (data.sessions.length) {
-    const r = await fetch(`/v1/sessions/${data.sessions[0].id}/overview`);
-    const ov = await r.json();
-    alert("API overview loaded — use the file picker for full frame-level data; API overview: " + JSON.stringify(ov.stats.frames || ov.stats));
-  } else {
-    alert("No sessions exposed by the local API.");
+  if (prev && data.sessions.some((s) => s.id === prev)) sel.value = prev;
+  if (loadSelected && data.sessions.length) {
+    const targetId = sel.value || data.sessions[0].id;
+    await loadSessionById(targetId);
+  } else if (!data.sessions.length && loadSelected) {
+    const rn = $("rangeNote");
+    if (rn) rn.textContent = "Nenhuma sessão disponível na API local.";
   }
 }
 
+async function refreshMinecraftInstances() {
+  const pill = $("mcStatusBadge");
+  const txt = $("mcStatusText");
+  try {
+    const res = await fetch("/v1/instances");
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    state.mcInstances = data.instances || [];
+    state.mcLastScan = new Date().toLocaleTimeString();
+    if (state.mcInstances.length) {
+      const first = state.mcInstances[0];
+      const loader = first.loader || "Java";
+      const ver = first.mc_version || "?";
+      if (pill) pill.className = "mc-pill running";
+      if (txt) txt.textContent = `MC: ${first.instance_name} (${ver} · ${loader} · PID ${first.pid})`;
+    } else {
+      if (pill) pill.className = "mc-pill idle";
+      if (txt) txt.textContent = "Nenhum Minecraft rodando";
+    }
+    if (state.page === "Overview") render();
+  } catch {
+    if (pill) pill.className = "mc-pill idle";
+    if (txt) txt.textContent = "Detector offline";
+  }
+}
+
+function initHoverTooltips() {
+  const tipEl = $("hoverTooltip");
+  if (!tipEl || typeof document === "undefined" || !document.addEventListener) return;
+  let currentTarget = null;
+  const positionTip = (target) => {
+    if (!target || typeof target.getBoundingClientRect !== "function") return;
+    const rect = target.getBoundingClientRect();
+    const tw = tipEl.offsetWidth || 260;
+    const th = tipEl.offsetHeight || 60;
+    let left = rect.right + 10;
+    let top = rect.top;
+    if (left + tw > window.innerWidth - 12) {
+      left = Math.max(10, Math.min(rect.left, window.innerWidth - tw - 12));
+      top = rect.bottom + 8;
+    }
+    if (top + th > window.innerHeight - 12) {
+      top = Math.max(10, rect.top - th - 8);
+    }
+    tipEl.style.left = `${Math.round(left)}px`;
+    tipEl.style.top = `${Math.round(top)}px`;
+  };
+  const showTip = (target) => {
+    const msg = target && target.dataset && target.dataset.tip;
+    if (!msg) return;
+    currentTarget = target;
+    tipEl.textContent = msg;
+    tipEl.hidden = false;
+    positionTip(target);
+  };
+  const hideTip = () => {
+    currentTarget = null;
+    tipEl.hidden = true;
+  };
+  document.addEventListener("mouseover", (ev) => {
+    const t = ev.target && ev.target.closest ? ev.target.closest("[data-tip]") : null;
+    if (t) showTip(t);
+    else if (currentTarget) hideTip();
+  });
+  document.addEventListener("mouseout", (ev) => {
+    if (!currentTarget) return;
+    const rel = ev.relatedTarget && ev.relatedTarget.closest ? ev.relatedTarget.closest("[data-tip]") : null;
+    if (rel !== currentTarget) hideTip();
+  });
+  document.addEventListener("focusin", (ev) => {
+    const t = ev.target && ev.target.closest ? ev.target.closest("[data-tip]") : null;
+    if (t) showTip(t);
+  });
+  document.addEventListener("focusout", hideTip);
+}
+
 document.addEventListener("DOMContentLoaded", () => {
+  if (typeof document !== "undefined" && document.body && document.body.classList) {
+    if (safeStorageGet("obs_sidebar_collapsed", "0") === "1") document.body.classList.add("sidebar-collapsed");
+    if (safeStorageGet("obs_inspector_collapsed", "0") === "1") document.body.classList.add("inspector-collapsed");
+  }
   buildNav();
   render();
+  initHoverTooltips();
+
+  const sbBtn = $("toggleSidebarBtn");
+  if (sbBtn) sbBtn.addEventListener("click", () => {
+    if (!document.body || !document.body.classList) return;
+    const on = document.body.classList.toggle("sidebar-collapsed");
+    safeStorageSet("obs_sidebar_collapsed", on ? "1" : "0");
+  });
+  const toggleIns = () => {
+    if (!document.body || !document.body.classList) return;
+    const on = document.body.classList.toggle("inspector-collapsed");
+    safeStorageSet("obs_inspector_collapsed", on ? "1" : "0");
+  };
+  const insBtn = $("toggleInspectorBtn");
+  if (insBtn) insBtn.addEventListener("click", toggleIns);
+  const closeInsBtn = $("closeInspectorBtn");
+  if (closeInsBtn) closeInsBtn.addEventListener("click", toggleIns);
+
+  const rescanBtn = $("rescanMcBtn");
+  if (rescanBtn) rescanBtn.addEventListener("click", () => { refreshMinecraftInstances(); });
+  const mcPill = $("mcStatusBadge");
+  if (mcPill) mcPill.addEventListener("click", () => {
+    state.page = "Overview";
+    buildNav();
+    render();
+    refreshMinecraftInstances();
+  });
+
   $("filePicker").addEventListener("change", async (ev) => {
     const f = ev.target.files[0];
     if (!f) return;
     try { parseSessionText(await f.text()); }
-    catch (err) { alert("Could not load session: " + err.message); }
+    catch (err) { alert("Não foi possível carregar a sessão: " + err.message); }
   });
   $("loadApiBtn").addEventListener("click", () => {
-    loadApiSessions().catch((err) => alert("Local API unavailable: " + err.message +
-      " — start it with: python3 dashboard/api_server.py (loopback only)"));
+    loadApiSessions(true).catch((err) => {
+      const rn = $("rangeNote");
+      if (rn) rn.textContent = "API local indisponível: " + err.message;
+    });
+  });
+  const apiSel = $("apiSessionSelect");
+  if (apiSel) apiSel.addEventListener("change", () => {
+    if (apiSel.value) loadSessionById(apiSel.value).catch(() => {});
   });
   $("applyRangeBtn").addEventListener("click", () => {
     state.rangeFrom = Number($("rangeFrom").value) || 0;
@@ -1694,4 +1953,12 @@ document.addEventListener("DOMContentLoaded", () => {
     a.click();
     URL.revokeObjectURL(a.href);
   });
+
+  if (typeof fetch === "function") {
+    loadApiSessions(true).catch(() => {});
+    refreshMinecraftInstances();
+    if (typeof setInterval === "function") {
+      setInterval(() => { refreshMinecraftInstances(); }, 12000);
+    }
+  }
 });

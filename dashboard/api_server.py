@@ -42,12 +42,15 @@ import os
 import re
 import secrets
 import sys
+import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT / "cli"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 import observatory as cli  # noqa: E402
+import mc_detector  # noqa: E402
 
 TOKEN = secrets.token_urlsafe(24)
 ID_RE = re.compile(r"^[A-Za-z0-9._-]+$")
@@ -107,6 +110,15 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def _send_text(self, status: int, text: str, content_type: str = "text/plain; charset=utf-8"):
+        body = text.encode("utf-8")
+        self.send_response(status)
+        self._cors()
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
     def _require_token(self) -> bool:
         if self.headers.get("X-Observatory-Token") != TOKEN:
             self._send(401, {"error": "unauthorized",
@@ -137,7 +149,20 @@ class Handler(BaseHTTPRequestHandler):
                                  "events exist (M6)",
                 "incidents": "measured when incident.* events or a "
                              "session.end exist (M6)",
+                "instances": "live local process scan (/v1/instances)",
                 "benchmark_lab": "available via CLI", "bisect": "available via CLI"}})
+        if path == "/v1/instances":
+            return self._send(200, mc_detector.snapshot())
+        if path == "/v1/instances/session":
+            try:
+                pid = int(query.get("pid", ""))
+            except ValueError:
+                return self._send(400, {"error": "pid must be an integer"})
+            rel = urllib.parse.unquote(query.get("file", "")) if "urllib.parse" in globals() else query.get("file", "")
+            p = mc_detector.resolve_instance_session(pid, rel)
+            if p is None:
+                return self._send(404, {"error": "instance session not found"})
+            return self._send_text(200, p.read_text(encoding="utf-8", errors="replace"))
         if path == "/v1/sessions":
             rows = []
             for p in session_files():
@@ -149,6 +174,12 @@ class Handler(BaseHTTPRequestHandler):
                 except OSError:
                     continue
             return self._send(200, {"sessions": rows})
+        m_ev = re.match(r"^/v1/sessions/([^/]+)/events$", path)
+        if m_ev:
+            p = find_session(m_ev.group(1))
+            if p is None:
+                return self._send(404, {"error": "session not found"})
+            return self._send_text(200, p.read_text(encoding="utf-8", errors="replace"))
         m = re.match(r"^/v1/sessions/([^/]+)/overview$", path)
         if m:
             p = find_session(m.group(1))
