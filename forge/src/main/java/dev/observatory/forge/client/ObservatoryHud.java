@@ -56,7 +56,7 @@ public final class ObservatoryHud {
 
     @SubscribeEvent
     public void onRenderGui(RenderGuiEvent.Post event) {
-        if (!visibleOverride || !ObservatoryConfig.HUD_ENABLED.get()
+        if (!visibleOverride || !ObservatoryConfig.clientOrDefault(ObservatoryConfig.HUD_ENABLED)
                 || !ObservatoryConfig.isEnabled()) {
             return;
         }
@@ -65,7 +65,7 @@ public final class ObservatoryHud {
             return; // Only draw in-world, not in menus.
         }
         long now = System.nanoTime();
-        long intervalNs = 1_000_000_000L / Math.max(1, ObservatoryConfig.HUD_UPDATE_HZ.get());
+        long intervalNs = 1_000_000_000L / Math.max(1, ObservatoryConfig.clientOrDefault(ObservatoryConfig.HUD_UPDATE_HZ));
         if (lastUpdateNs < 0 || now - lastUpdateNs >= intervalNs) {
             refreshLines();
             lastUpdateNs = now;
@@ -92,25 +92,25 @@ public final class ObservatoryHud {
         String[] next = new String[MAX_LINES];
         next[0] = String.format("Observatory  %s  %s",
                 mod.recorder().isRecording() ? "● REC " + shortId(mod.recorder().sessionId()) : "○ idle",
-                ObservatoryConfig.MODE.get().name());
-        next[1] = String.format("FPS %.1f  frame p50 %.1fms p95 %.1fms",
+                ObservatoryConfig.commonOrDefault(ObservatoryConfig.MODE).name());
+        next[1] = String.format("FPS %s  frame p50 %sms p95 %sms",
                 fmt(frame.fps()), fmt(frame.frameP50Ms()), fmt(frame.frameP95Ms()));
-        next[2] = String.format("1%% low %.1fms  max %.1fms  budget %dms",
+        next[2] = String.format("1%% low %sms  max %sms  budget %dms",
                 fmt(frame.frameOnePercentLowMs()), fmt(frame.frameMaxMs()),
-                ObservatoryConfig.FRAME_BUDGET_MS.get());
-        next[3] = String.format("level render p50 %.1fms  client tick p95 %.1fms",
+                ObservatoryConfig.commonOrDefault(ObservatoryConfig.FRAME_BUDGET_MS));
+        next[3] = String.format("level render p50 %sms  client tick p95 %sms",
                 fmt(frame.levelRenderP50Ms()), fmt(frame.clientTickP95Ms()));
-        next[4] = String.format("server MSPT %.1f (p95 %.1f)  TPS %.1f",
+        next[4] = String.format("server MSPT %s (p95 %s)  TPS %s",
                 fmt(server.msptMean()), fmt(server.msptP95()), fmt(server.tps()));
         next[5] = String.format("heap %.0f/%.0f MB  liveGC %s  RSS %s  alloc %s MB/s",
                 mem.heapUsedMB(), mem.heapMaxMB(), fmt(mem.heapUsedAfterGcMB()),
                 fmt(mem.rssMB()), fmtAlloc(mem.allocationRateMBps()));
-        next[6] = String.format("GC %d collections, %d ms (overhead %s%%)  direct %.0f MB  mapped %s MB",
+        next[6] = String.format("GC %d collections, %d ms (overhead %s%%)  direct %s MB  mapped %s MB",
                 mem.gcCollections(), mem.gcTimeMs(), fmt(mem.gcOverheadPct()),
                 fmt(mem.directUsedMB()), fmt(mem.mappedUsedMB()));
-        next[7] = String.format("GPU level %.1fms (p95 %s)  VRAM n/a  dropped=%d",
+        next[7] = String.format("GPU level %sms (p95 %s)  VRAM n/a  dropped=%d",
                 fmt(gpuLastMs()), fmt(gpuP95Ms()), mod.recorder().droppedEvents());
-        next[8] = String.format("worldgen %.1f chunks/s  loaded %d  dup %d  at FULL %d",
+        next[8] = String.format("worldgen %s chunks/s  loaded %d  dup %d  at FULL %d",
                 fmt(wg.chunksPerSecond()), wg.loadedNow(), wg.duplicateLoads(), wg.chunksAtFull());
         next[9] = String.format("entities live %s  LOD backlog: %s",
                 entities.topTypes().isEmpty() ? "n/a" : entities.topTypes().get(0).registryId()
@@ -135,7 +135,7 @@ public final class ObservatoryHud {
     }
 
     private void drawSparkline(GuiGraphics gfx, int x, int y) {
-        double budget = ObservatoryConfig.FRAME_BUDGET_MS.get();
+        double budget = ObservatoryConfig.commonOrDefault(ObservatoryConfig.FRAME_BUDGET_MS);
         gfx.fill(x, y, x + SPARKLINE_WIDTH, y + SPARKLINE_HEIGHT, 0xFF202020);
         // Budget line (16.7 ms default) in amber.
         int budgetY = y + SPARKLINE_HEIGHT - (int) Math.min(SPARKLINE_HEIGHT, budget / 50.0 * SPARKLINE_HEIGHT) - 1;

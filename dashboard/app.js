@@ -53,7 +53,7 @@ let state = { events: [], sessionId: null, synthetic: false, page: "Overview",
   sortKey: "duration_ms", sortDir: -1, wgStage: "", wgDim: "", wgTile: 2,
   wgSort: "total_ms", entSort: "total_ms", entSortDir: -1,
   mxInj: "", mxPri: "", compareEvents: null, compareId: null,
-  selectedIncident: null,
+  selectedIncident: null, selectedStartupSeq: null,
   cpuThread: "", cpuView: "topdown", cpuZoom: null,
   tlFrom: null, tlTo: null,
   labReport: null, labReportName: null,
@@ -394,7 +394,9 @@ function startupStats(evs) {
     return { phase: a.phase || "unknown", start: typeof a.start_offset_s === "number" ? a.start_offset_s : tSec(e),
       duration_ms: unobs ? null : (typeof durMs(e) === "number" ? durMs(e) : (typeof a.duration_ms === "number" ? a.duration_ms : null)),
       mod_id: a.mod_id || e.mod_id || null, status: a.status || "ok", cache_hit: !!a.cache_hit,
-      warning: a.warning || null, note: a.note || null, unobserved: unobs, seq: e.sequence };
+      warning: a.warning || null, note: a.note || null, unobserved: unobs, seq: e.sequence,
+      thread_name: e.thread_name || null, measurement_kind: e.measurement_kind || null,
+      attributes: a, raw: e };
   }).sort((a, b) => a.start - b.start);
   const measured = phases.filter((p) => !p.unobserved && p.duration_ms !== null);
   const total = measured.length ? measured.reduce((a, p) => a + p.duration_ms, 0) : null;
@@ -774,10 +776,70 @@ function startupWaterfall(st) {
   return c;
 }
 
+function renderStartupPhaseDetail(p, st, allEvs) {
+  if (!p) return "";
+  const pct = (st.total && p.duration_ms !== null) ? (p.duration_ms / st.total * 100) : null;
+  const endS = p.duration_ms !== null ? p.start + p.duration_ms / 1000 : p.start;
+  const correlated = allEvs.filter((e) => {
+    if (e.sequence === p.seq || e.event_type === "startup.phase") return false;
+    const t = tSec(e);
+    return t >= p.start && t <= endS;
+  });
+  const extraAttrs = Object.entries(p.attributes || {}).filter(([k]) => !["phase", "start_offset_s", "mod_id", "status", "cache_hit", "warning", "note"].includes(k));
+  let diagHtml = "";
+  if (p.unobserved) {
+    diagHtml = `<div class="notice"><b>Fase não observada (${esc(p.phase)}):</b> ocorre antes da inicialização do mod Observatory. Duração detalhada e causa interna não são medidas nesta fatia.</div>`;
+  } else if (p.warning) {
+    const isTagOverride = /override|tag|datapack/i.test(p.warning);
+    diagHtml = `<div class="notice"><b>Aviso registrado nesta fase:</b> <code>${esc(p.warning)}</code>` +
+      (isTagOverride
+        ? `<br><span class="muted">O que este evento registrou: apenas o resumo do aviso (<code>${esc(p.warning)}</code>). Os nomes individuais das tags sobrescritas e a quebra por listener de reload não vêm gravados no evento <code>startup.phase</code> — quando houver eventos <code>log.marker</code> ou <code>io.operation</code> na mesma janela, eles aparecem abaixo.</span>`
+        : `<br><span class="muted">Detalhe extraído diretamente do atributo <code>warning</code> do evento.</span>`) +
+      `</div>`;
+  } else if (p.note) {
+    diagHtml = `<div class="card" style="margin:8px 0"><b>Nota:</b> ${esc(p.note)}</div>`;
+  } else {
+    diagHtml = `<p class="muted">Nenhum aviso ou erro específico foi anexado a este evento de fase. Veja os eventos correlacionados na mesma janela abaixo ou o JSON bruto no Inspector.</p>`;
+  }
+  const corrRows = correlated.slice(0, 20).map((e) => {
+    const a = e.attributes || {};
+    const detail = a.message || a.warning || a.channel || a.subsystem || a.target || a.class || a.phase || "";
+    return `<tr data-seq="${e.sequence}"><td>${e.sequence}</td><td>${fmt(tSec(e), 2)}s</td><td><code>${esc(e.event_type)}</code></td><td>${esc(e.mod_id || "—")}</td><td>${esc(String(detail).slice(0, 90))}</td></tr>`;
+  }).join("");
+
+  return `<div class="card" id="startupDetailCard" style="border-color:rgba(56,189,248,0.45)">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+      <h3 style="margin:0">🔍 Detalhamento da fase: <code>${esc(p.phase)}</code></h3>
+      <span class="badge ${p.status === "error" ? "kind-not-measured" : p.status === "warning" ? "kind-sampled" : "kind-measured"}">${esc(p.status)}</span>
+    </div>
+    <p style="margin-top:8px">
+      <b>Início:</b> +${fmt(p.start, 2)} s ·
+      <b>Duração:</b> ${p.unobserved ? "<b>unobserved</b>" : `${fmt(p.duration_ms, 0)} ms (${fmt(p.duration_ms / 1000, 2)} s)`}${pct !== null ? ` (${fmt(pct, 1)}% do total medido)` : ""} ·
+      <b>Mod atribuído:</b> <code>${esc(p.mod_id || "não atribuído")}</code> ·
+      <b>Thread:</b> ${esc(p.thread_name || "—")} ·
+      <b>Cache hit:</b> ${p.cache_hit ? "sim" : "não"} ·
+      <b>Medição:</b> ${kindBadge(p.measurement_kind || (p.unobserved ? "not measured" : "measured"))}
+    </p>
+    ${diagHtml}
+    ${extraAttrs.length ? `<p><b>Atributos extras do evento:</b> ${extraAttrs.map(([k, v]) => `<code>${esc(k)}=${esc(JSON.stringify(v))}</code>`).join(" · ")}</p>` : ""}
+    <h4 style="margin:10px 0 6px">Eventos correlacionados nesta janela (+${fmt(p.start, 2)}s – +${fmt(endS, 2)}s): ${correlated.length}</h4>
+    ${correlated.length
+      ? `<table><tr><th>seq</th><th>tempo</th><th>tipo</th><th>mod</th><th>detalhe</th></tr>${corrRows}</table>`
+      : `<p class="muted">Nenhum outro evento (<code>log.marker</code>, <code>io.operation</code>, <code>mixin.transform</code>, <code>incident.*</code>) ocorreu dentro do intervalo desta fase nesta sessão.</p>`}
+    <details style="margin-top:8px"><summary class="muted" style="cursor:pointer">Ver JSON completo do evento (seq ${p.seq ?? "—"})</summary>
+      <pre>${esc(JSON.stringify(p.raw || p.attributes || p, null, 2))}</pre>
+    </details>
+  </div>`;
+}
+
 function renderStartup(s) {
   const st = startupStats(s.evs);
   if (!st.phases.length) {
     return `<div class="card"><h3>Startup</h3><p><b>not measured</b> — this session has no <code>startup.phase</code> events. Phases before the mod entrypoint are unobserved, never invented. Load a session recorded with the observatory mod, or the synthetic example <code>examples/session-synthetic-incidents.jsonl</code>.</p></div>`;
+  }
+  let selPhase = st.phases.find((p) => p.seq === state.selectedStartupSeq) || null;
+  if (!selPhase) {
+    selPhase = st.errors[0] || st.warnings[0] || st.phases.find((p) => !p.unobserved) || st.phases[0];
   }
   const byModRows = Object.entries(st.byMod).sort((a, b) => b[1] - a[1])
     .map(([m, ms]) => `<tr><td>${esc(m)}</td><td>${fmt(ms, 0)}</td></tr>`).join("");
@@ -802,14 +864,18 @@ function renderStartup(s) {
       ${rows.map((r) => `<tr><td>${esc(r.phase)}</td><td>${fmt(r.base, 0)}</td><td>${r.cand === null ? "—" : fmt(r.cand, 0)}</td><td>${r.delta === null ? "—" : fmt(r.delta, 0)}</td><td>${esc(r.status)}</td></tr>`).join("")}</table></div>`;
   }
   return `<div class="card"><h3>Startup waterfall — ${esc(st.startKind || "unknown")} start · measured total ${fmt(st.total, 0)} ms</h3>
-    <p class="muted">Phases before the mod entrypoint (process start, JVM init) are <b>unobserved</b> — shown grey, never timed. The blue line marks the first playable frame. Load a second session below to compare cold vs warm.</p>
+    <p class="muted">Phases before the mod entrypoint (process start, JVM init) are <b>unobserved</b> — shown grey, never timed. The blue line marks the first playable frame. Clique em qualquer barra ou linha abaixo para detalhar a fase.</p>
     <div id="startupWaterfall"></div>
     <p><label>Compare with session <input type="file" id="comparePicker" accept=".jsonl"></label>
     ${state.compareEvents ? `<button id="clearCompareBtn" type="button">Clear comparison</button>` : ""}</p></div>
+  ${renderStartupPhaseDetail(selPhase, st, s.evs)}
   ${compareHtml}
-  <div class="card"><h3>Per-phase timings (click a header to sort)</h3>
-    <table><tr><th data-sort="phase">phase</th><th data-sort="start">offset s</th><th data-sort="duration_ms">duration ms</th><th>mod</th><th>status</th><th>note</th></tr>
-    ${st.phases.map((p) => `<tr><td>${esc(p.phase)}</td><td>${fmt(p.start, 1)}</td><td>${p.unobserved ? "<b>unobserved</b>" : fmt(p.duration_ms, 0)}</td><td>${esc(p.mod_id || "—")}</td><td>${esc(p.status)}${p.cache_hit ? " · cache hit" : ""}</td><td>${esc(p.warning || p.note || "")}</td></tr>`).join("")}</table></div>
+  <div class="card"><h3>Per-phase timings (clique numa linha para detalhar ou no cabeçalho para ordenar)</h3>
+    <table><tr><th data-sort="phase">phase</th><th data-sort="start">offset s</th><th data-sort="duration_ms">duration ms</th><th>mod</th><th>status</th><th>note</th><th></th></tr>
+    ${st.phases.map((p) => {
+      const isSel = selPhase && p.seq === selPhase.seq;
+      return `<tr data-seq="${p.seq}" data-startup-seq="${p.seq}" class="${isSel ? "selected" : ""}" style="cursor:pointer"><td>${esc(p.phase)}</td><td>${fmt(p.start, 1)}</td><td>${p.unobserved ? "<b>unobserved</b>" : fmt(p.duration_ms, 0)}</td><td>${esc(p.mod_id || "—")}</td><td>${esc(p.status)}${p.cache_hit ? " · cache hit" : ""}</td><td>${esc(p.warning || p.note || "")}</td><td><button type="button" class="btn-sm" data-startup-btn="${p.seq}">Detalhar</button></td></tr>`;
+    }).join("")}</table></div>
   <div class="card"><h3>Per-mod startup time</h3>
     ${byModRows ? `<table><tr><th>mod</th><th>measured ms</th></tr>${byModRows}</table>` : "<p><b>not measured</b> — no phase carried a mod id.</p>"}
     ${st.warnings.length ? `<p>Warnings: ${st.warnings.map((p) => esc(p.phase + ": " + (p.warning || ""))).join("; ")}</p>` : ""}
@@ -1756,8 +1822,42 @@ function render() {
     if (rs) rs.addEventListener("click", () => { state.settingsProfile = "Passive"; state.settingsRetentionDays = 30; state.settingsRedact = true; render(); });
   }
   if (state.page === "Startup") {
+    const st = startupStats(s.evs);
     const host = page.querySelector("#startupWaterfall");
-    if (host) host.appendChild(startupWaterfall(startupStats(s.evs)));
+    if (host) {
+      const wf = startupWaterfall(st);
+      wf.style.cursor = "pointer";
+      wf.addEventListener("click", (ev) => {
+        const rect = wf.getBoundingClientRect ? wf.getBoundingClientRect() : { top: 0, height: wf.height };
+        const scaleY = rect.height ? (wf.height / rect.height) : 1;
+        const y = (ev.clientY - rect.top) * scaleY;
+        const idx = Math.floor((y - 28) / 26);
+        if (idx >= 0 && idx < st.phases.length) {
+          state.selectedStartupSeq = st.phases[idx].seq;
+          const evObj = st.phases[idx].raw;
+          if (evObj) {
+            state.selected = evObj;
+            $("inspectorBody").innerHTML = `<pre>${esc(JSON.stringify(evObj, null, 2))}</pre>`;
+          }
+          render();
+        }
+      });
+      host.appendChild(wf);
+    }
+    page.querySelectorAll("[data-startup-seq], [data-startup-btn]").forEach((el) => {
+      el.addEventListener("click", () => {
+        const seq = Number(el.dataset.startupSeq || el.dataset.startupBtn);
+        if (!Number.isNaN(seq)) {
+          state.selectedStartupSeq = seq;
+          const evObj = state.events.find((e) => e.sequence === seq);
+          if (evObj) {
+            state.selected = evObj;
+            $("inspectorBody").innerHTML = `<pre>${esc(JSON.stringify(evObj, null, 2))}</pre>`;
+          }
+          render();
+        }
+      });
+    });
     /* compare picker is wired in the shared block above (Startup + Performance/Comparison). */
   }
   if (state.page === "Mixins/Events") {
@@ -1906,6 +2006,7 @@ function parseSessionText(text) {
   state.events = events;
   state.t0 = events[0].ts_ns || 0;
   state.tlFrom = null; state.tlTo = null; // Timeline window resets to the full session
+  state.selectedStartupSeq = null;
   state.sessionId = events[0].session_id || null;
   state.synthetic = events.some((e) => e.synthetic);
   const span = (events[events.length - 1].ts_ns - state.t0) / 1e9;
