@@ -154,7 +154,7 @@ def _scan_game_dir(game_dir: str | None) -> dict[str, Any]:
     found: list[Path] = []
     for sub in (gd / "observatory" / "sessions", gd / "observatory", gd / "sessions"):
         if sub.is_dir():
-            found.extend(sub.glob("*.jsonl"))
+            found.extend(sub.rglob("*.jsonl"))
     # Deduplicate and sort newest first
     seen: set[Path] = set()
     unique: list[Path] = []
@@ -164,7 +164,11 @@ def _scan_game_dir(game_dir: str | None) -> dict[str, Any]:
             seen.add(rp)
             unique.append(rp)
     info["sessions"] = [
-        {"file": p.name, "bytes": p.stat().st_size, "rel": str(p.relative_to(gd.resolve()))}
+        {
+            "file": f"{p.parent.name}/{p.name}" if p.name == "events.jsonl" else p.name,
+            "bytes": p.stat().st_size,
+            "rel": str(p.relative_to(gd.resolve())),
+        }
         for p in unique[:10]
     ]
     return info
