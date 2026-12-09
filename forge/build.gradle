@@ -77,6 +77,20 @@ tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
 }
 
+jar {
+    manifest {
+        attributes([
+            'Specification-Title': 'observatory',
+            'Specification-Vendor': 'Modpack Observatory contributors',
+            'Specification-Version': '1',
+            'Implementation-Title': 'Modpack Observatory',
+            'Implementation-Version': project.version,
+            'Implementation-Vendor': 'Modpack Observatory contributors'
+        ])
+    }
+    finalizedBy 'reobfJar'
+}
+
 test {
     useJUnitPlatform()
 }

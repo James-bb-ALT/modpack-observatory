@@ -561,7 +561,7 @@ tr.selected td { background: #26364a; }
 #flameHost svg text { font-family: ui-monospace, Consolas, monospace; }
 #flameHost svg g:focus { outline: 2px solid #9fd3ff; }
 pre { white-space: pre-wrap; word-break: break-word; font-size: 12px; }
-canvas { width: 100%; height: 140px; background: #0b0e12; border: 1px solid var(--border); border-radius: 6px; }
+canvas { width: 100%; height: auto; display: block; background: #0b0e12; border: 1px solid var(--border); border-radius: 8px; }
 
 /* ---- Floating Hover Tooltip ---- */
 .hover-tooltip {

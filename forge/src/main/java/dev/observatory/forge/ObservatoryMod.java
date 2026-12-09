@@ -85,15 +85,15 @@ public final class ObservatoryMod {
         // the config file is only loaded after mod construction, so the
         // constructor sees defaults. The capacity is fixed for the session.
         this.incidentRecorder = new IncidentRecorder(recorder,
-                Math.min(20_000, Math.max(800, ObservatoryConfig.INCIDENT_RING_SECONDS.get() * 80)));
+                Math.min(20_000, Math.max(800, ObservatoryConfig.commonOrDefault(ObservatoryConfig.INCIDENT_RING_SECONDS) * 80)));
         // WorldgenStats is built with spec defaults here and reconfigured
         // from the loaded config in onCommonSetup — Forge only loads the
         // config file after mod construction, so reading config values
         // in the constructor would silently ignore the user's file.
         this.worldgenTracker = new WorldgenTracker(recorder, featureTracker, ticketTracker,
                 new WorldgenStats(
-                        ObservatoryConfig.WORLDGEN_MAX_TRACKED_CHUNKS.get(),
-                        ObservatoryConfig.HEATMAP_TILE_SIZE_CHUNKS.get()));
+                        ObservatoryConfig.commonOrDefault(ObservatoryConfig.WORLDGEN_MAX_TRACKED_CHUNKS),
+                        ObservatoryConfig.commonOrDefault(ObservatoryConfig.HEATMAP_TILE_SIZE_CHUNKS)));
 
         ModLoadingContext.get().registerConfig(ModConfig.Type.COMMON, ObservatoryConfig.COMMON_SPEC);
         ModLoadingContext.get().registerConfig(ModConfig.Type.CLIENT, ObservatoryConfig.CLIENT_SPEC);

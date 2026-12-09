@@ -37,16 +37,16 @@ public final class ObservatoryClient {
         hud = new ObservatoryHud(modInstance, frameTracker);
         keybinds = new ObservatoryKeybinds(modInstance);
         gpuTimerQueries = new GpuTimerQueries(
-                ObservatoryConfig.TIMER_QUERY_POOL_SIZE.get(),
-                ObservatoryConfig.GL_DEBUG_LABELS_ENABLED.get());
+                ObservatoryConfig.clientOrDefault(ObservatoryConfig.TIMER_QUERY_POOL_SIZE),
+                ObservatoryConfig.clientOrDefault(ObservatoryConfig.GL_DEBUG_LABELS_ENABLED));
         glLedger = new GlLedgerTracker();
         MinecraftForge.EVENT_BUS.register(frameTracker);
         MinecraftForge.EVENT_BUS.register(hud);
         MinecraftForge.EVENT_BUS.register(keybinds);
-        if (ObservatoryConfig.TIMER_QUERIES_ENABLED.get()) {
+        if (ObservatoryConfig.clientOrDefault(ObservatoryConfig.TIMER_QUERIES_ENABLED)) {
             MinecraftForge.EVENT_BUS.register(gpuTimerQueries);
         }
-        if (ObservatoryConfig.GL_LEDGER_ENABLED.get()) {
+        if (ObservatoryConfig.clientOrDefault(ObservatoryConfig.GL_LEDGER_ENABLED)) {
             MinecraftForge.EVENT_BUS.register(glLedger);
         }
         MinecraftForge.EVENT_BUS.register(ObservatoryClient.class);

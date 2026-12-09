@@ -123,8 +123,8 @@ public final class LifecycleWatcher {
     /** Reconfigure from the loaded config (called from common setup). */
     public static LifecycleWatcher fromConfig() {
         return new LifecycleWatcher(
-                ObservatoryConfig.LIFECYCLE_GRACE_PERIOD_SECONDS.get() * 1000L,
-                ObservatoryConfig.LIFECYCLE_GC_THRESHOLD.get());
+                ObservatoryConfig.commonOrDefault(ObservatoryConfig.LIFECYCLE_GRACE_PERIOD_SECONDS) * 1000L,
+                ObservatoryConfig.commonOrDefault(ObservatoryConfig.LIFECYCLE_GC_THRESHOLD));
     }
 
     /** Reconfigure from the loaded config (called from common setup — Forge only loads the config file after mod construction). */

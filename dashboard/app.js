@@ -149,18 +149,53 @@ function histogram(vals, bins = 20) {
 
 function frameChart(frames) {
   const c = document.createElement("canvas");
-  c.width = 900; c.height = 140;
+  const W = 900, H = 195;
+  c.width = W; c.height = H; c.style.height = "auto";
   const ctx = c.getContext("2d");
-  if (!frames.length) { ctx.fillStyle = "#888"; ctx.fillText("No frame data in range", 10, 20); return c; }
-  const max = Math.max(33.33, ...frames);
-  ctx.strokeStyle = "#b58900"; ctx.beginPath();
-  ctx.moveTo(0, 140 - 33.33 / max * 140); ctx.lineTo(900, 140 - 33.33 / max * 140); ctx.stroke();
-  ctx.strokeStyle = "#4caf7d"; ctx.beginPath();
+  if (!frames.length) { ctx.fillStyle = "#93a1b5"; ctx.font = "12px monospace"; ctx.fillText("No frame data in range", 16, 28); return c; }
+  const padL = 62, padR = 18, padT = 18, padB = 34;
+  const plotW = W - padL - padR, plotH = H - padT - padB;
+  const max = Math.max(35, ...frames);
+
+  ctx.font = "11px monospace";
+  // Horizontal grid + Y-axis labels
+  const ticks = [0, 16.67, 33.33, max];
+  if (max > 55) ticks.splice(3, 0, 50);
+  ticks.forEach((v) => {
+    const y = padT + plotH - (Math.min(v, max) / max) * plotH;
+    ctx.strokeStyle = v === 33.33 ? "rgba(181,137,0,0.65)" : (v === 16.67 ? "rgba(56,189,248,0.35)" : "rgba(148,163,184,0.16)");
+    ctx.lineWidth = v === 33.33 ? 1.5 : 1;
+    ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(W - padR, y); ctx.stroke();
+    ctx.fillStyle = v === 33.33 ? "#fbbf24" : "#93a1b5";
+    ctx.fillText(`${fmt(v, v === 16.67 || v === 33.33 ? 1 : 0)} ms`, 6, y + 4);
+  });
+
+  // Axes
+  ctx.strokeStyle = "#334155"; ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(padL, padT); ctx.lineTo(padL, padT + plotH); ctx.lineTo(W - padR, padT + plotH);
+  ctx.stroke();
+
+  // X-axis frame ticks
+  const xCount = 5;
+  for (let i = 0; i <= xCount; i++) {
+    const idx = Math.round((i / xCount) * Math.max(0, frames.length - 1)) + 1;
+    const x = padL + (i / xCount) * plotW;
+    ctx.fillStyle = "#93a1b5";
+    ctx.fillText(`#${idx}`, Math.min(W - padR - 34, Math.max(padL, x - 12)), padT + plotH + 15);
+  }
+
+  // Frametime series
+  ctx.strokeStyle = "#4ade80"; ctx.lineWidth = 1.5; ctx.beginPath();
   frames.forEach((v, i) => {
-    const x = i / frames.length * 900, y = 140 - Math.min(v, max) / max * 140;
+    const x = padL + (frames.length === 1 ? 0 : (i / (frames.length - 1)) * plotW);
+    const y = padT + plotH - (Math.min(v, max) / max) * plotH;
     i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
   });
   ctx.stroke();
+
+  ctx.fillStyle = "#93a1b5";
+  ctx.fillText(`Frametime (ms) · 16.7 ms = 60 FPS · 33.3 ms = 30 FPS · ${frames.length} frames`, padL, H - 5);
   return c;
 }
 
@@ -168,37 +203,87 @@ function frameChart(frames) {
 
 function lineChart(series, opts = {}) {
   const c = document.createElement("canvas");
-  c.width = 900; c.height = 170; c.style.height = "170px";
+  const W = 900, H = 230;
+  c.width = W; c.height = H; c.style.height = "auto";
   const ctx = c.getContext("2d");
   const all = series.flatMap((s) => s.points.map((p) => p[1]));
-  if (!all.length) { ctx.fillStyle = "#888"; ctx.fillText("No data in range", 10, 20); return c; }
+  if (!all.length) { ctx.fillStyle = "#93a1b5"; ctx.font = "12px monospace"; ctx.fillText("No data in range", 16, 28); return c; }
+
+  const padL = 70, padR = 20, padT = 18, padB = 46;
+  const plotW = W - padL - padR, plotH = H - padT - padB;
   const t0 = Math.min(...series.flatMap((s) => s.points.map((p) => p[0])));
   const t1 = Math.max(...series.flatMap((s) => s.points.map((p) => p[0])));
-  const max = Math.max(...all, 1), min = opts.minZero ? 0 : Math.min(0, ...all);
-  const span = Math.max(1, t1 - t0);
-  const colors = ["#4caf7d", "#b58900", "#5b8dd9", "#b23a2e", "#8e6cc8"];
+  const rawMax = Math.max(...all, 1);
+  const min = opts.minZero ? 0 : Math.min(0, ...all);
+  const max = rawMax === min ? min + 1 : rawMax * 1.06;
+  const span = Math.max(0.1, t1 - t0);
+  const colors = ["#4ade80", "#fbbf24", "#38bdf8", "#f87171", "#a78bfa"];
+  const unit = opts.unit ? ` ${opts.unit}` : "";
+
+  ctx.font = "11px monospace";
+  // Horizontal Y-axis gridlines & labels (5 steps)
+  const ySteps = 4;
+  for (let i = 0; i <= ySteps; i++) {
+    const val = min + (max - min) * (i / ySteps);
+    const y = padT + plotH - (i / ySteps) * plotH;
+    ctx.strokeStyle = "rgba(148,163,184,0.16)";
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(W - padR, y); ctx.stroke();
+    ctx.fillStyle = "#93a1b5";
+    const lbl = `${fmt(val, Math.abs(max - min) < 10 ? 1 : 0)}${unit}`;
+    ctx.fillText(lbl, 6, y + 4);
+  }
+
+  // Vertical X-axis gridlines & time labels (6 steps)
+  const xSteps = 5;
+  for (let i = 0; i <= xSteps; i++) {
+    const t = t0 + span * (i / xSteps);
+    const x = padL + (i / xSteps) * plotW;
+    ctx.strokeStyle = "rgba(148,163,184,0.12)";
+    ctx.beginPath(); ctx.moveTo(x, padT); ctx.lineTo(x, padT + plotH); ctx.stroke();
+    ctx.fillStyle = "#93a1b5";
+    ctx.fillText(`${fmt(t, 1)}s`, Math.min(W - padR - 36, Math.max(padL, x - 12)), padT + plotH + 15);
+  }
+
+  // Plot frame axes
+  ctx.strokeStyle = "#334155"; ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(padL, padT); ctx.lineTo(padL, padT + plotH); ctx.lineTo(W - padR, padT + plotH);
+  ctx.stroke();
+
+  // Series lines
   series.forEach((s, si) => {
+    if (!s.points.length) return;
     ctx.strokeStyle = s.color || colors[si % colors.length];
-    ctx.lineWidth = 1.5; ctx.beginPath();
+    ctx.lineWidth = 2; ctx.beginPath();
     s.points.forEach((p, i) => {
-      const x = (p[0] - t0) / span * 900, y = 165 - (p[1] - min) / (max - min) * 155;
+      const x = padL + ((p[0] - t0) / span) * plotW;
+      const y = padT + plotH - ((p[1] - min) / (max - min)) * plotH;
       i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
     });
     ctx.stroke();
   });
-  // GC markers (vertical ticks) when provided as {t, label} in opts.markers.
-  if (opts.markers) {
-    ctx.strokeStyle = "#b23a2e"; ctx.lineWidth = 1;
+
+  // GC markers
+  if (opts.markers && opts.markers.length) {
+    ctx.strokeStyle = "rgba(248,113,113,0.75)"; ctx.lineWidth = 1;
     opts.markers.forEach((m) => {
-      const x = (m.t - t0) / span * 900;
-      ctx.beginPath(); ctx.moveTo(x, 5); ctx.lineTo(x, 165); ctx.stroke();
+      const x = padL + ((m.t - t0) / span) * plotW;
+      ctx.beginPath(); ctx.moveTo(x, padT); ctx.lineTo(x, padT + plotH); ctx.stroke();
     });
+    ctx.fillStyle = "#f87171";
+    ctx.fillText(`GC (${opts.markers.length})`, W - padR - 56, padT + 11);
   }
-  ctx.fillStyle = "#888"; ctx.font = "11px monospace";
-  ctx.fillText(`${fmt(min, 0)} – ${fmt(max, 0)} ${opts.unit || ""} · ${fmt(t0, 1)}s – ${fmt(t1, 1)}s`, 4, 12);
+
+  // Bottom legend (only series with points or first 4)
+  let lx = padL;
   series.forEach((s, si) => {
-    ctx.fillStyle = s.color || colors[si % colors.length];
-    ctx.fillText("■ " + s.label, 4 + si * 150, 168);
+    const col = s.color || colors[si % colors.length];
+    const hasPts = s.points.length > 0;
+    ctx.fillStyle = hasPts ? col : "#64748b";
+    const text = `■ ${s.label}${hasPts ? "" : " (sem dados)"}`;
+    ctx.fillText(text, lx, H - 8);
+    lx += Math.max(115, text.length * 7.2 + 16);
   });
   return c;
 }
@@ -624,39 +709,68 @@ function renderGpu(s) {
 
 function startupWaterfall(st) {
   const c = document.createElement("canvas");
-  c.width = 900; c.height = Math.max(120, st.phases.length * 22 + 40);
+  const W = 960, rowH = 26, topPad = 28, bottomPad = 40;
+  const H = Math.max(160, topPad + st.phases.length * rowH + bottomPad);
+  c.width = W; c.height = H; c.style.height = "auto";
   const ctx = c.getContext("2d");
-  const measured = st.phases.filter((p) => !p.unobserved && p.duration_ms !== null);
   const span = Math.max(1, ...st.phases.map((p) => p.start + (p.duration_ms || 0) / 1000));
-  const W = 900, H = c.height, labelW = 200, barH = 14;
-  ctx.font = "11px monospace";
+  const labelW = 240, padR = 20, plotW = W - labelW - padR, barH = 16;
+
+  ctx.font = "11.5px monospace";
+  // Time axis header ticks
+  const xSteps = 5;
+  for (let i = 0; i <= xSteps; i++) {
+    const t = span * (i / xSteps);
+    const x = labelW + (i / xSteps) * plotW;
+    ctx.strokeStyle = "rgba(148,163,184,0.16)";
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(x, topPad - 6); ctx.lineTo(x, H - bottomPad); ctx.stroke();
+    ctx.fillStyle = "#93a1b5";
+    ctx.fillText(`${fmt(t, 1)}s`, Math.min(W - padR - 36, Math.max(labelW, x - 10)), 15);
+  }
+  ctx.strokeStyle = "#334155";
+  ctx.beginPath(); ctx.moveTo(labelW, topPad - 6); ctx.lineTo(labelW, H - bottomPad); ctx.stroke();
+
   st.phases.forEach((p, i) => {
-    const y = 20 + i * 22;
-    const x0 = labelW + (p.start / span) * (W - labelW - 10);
-    ctx.fillStyle = p.status === "error" ? "#b23a2e" : p.status === "warning" ? "#b58900" : "#888";
-    ctx.fillText(`${p.phase}`, 4, y + 11);
+    const rowY = topPad + i * rowH;
+    const barY = rowY + 4;
+    if (i % 2 === 1) {
+      ctx.fillStyle = "rgba(255,255,255,0.025)";
+      ctx.fillRect(0, rowY, W, rowH);
+    }
+    const x0 = labelW + (p.start / span) * plotW;
+    const rawName = String(p.phase || "");
+    const phaseName = rawName.length > 29 ? rawName.slice(0, 28) + "…" : rawName;
+    ctx.fillStyle = p.status === "error" ? "#f87171" : p.status === "warning" ? "#fbbf24" : "#cbd5e1";
+    ctx.fillText(phaseName, 8, barY + 12);
+
     if (p.unobserved) {
-      ctx.fillStyle = "#888";
-      ctx.fillRect(x0, y, 60, barH);
-      ctx.fillStyle = "#fff";
-      ctx.fillText("unobserved", x0 + 4, y + 11);
+      const uw = Math.min(96, Math.max(78, plotW * 0.14));
+      ctx.fillStyle = "#334155";
+      ctx.fillRect(x0, barY, uw, barH);
+      ctx.fillStyle = "#e2e8f0";
+      ctx.fillText("unobserved", x0 + 6, barY + 12);
     } else {
-      const w = Math.max(2, (p.duration_ms / 1000 / span) * (W - labelW - 10));
-      ctx.fillStyle = p.status === "error" ? "#b23a2e" : p.status === "warning" ? "#b58900" : "#4caf7d";
-      ctx.fillRect(x0, y, w, barH);
-      ctx.fillStyle = "#888";
-      ctx.fillText(`${fmt(p.duration_ms, 0)} ms`, x0 + w + 4, y + 11);
+      const w = Math.max(4, (p.duration_ms / 1000 / span) * plotW);
+      ctx.fillStyle = p.status === "error" ? "#dc2626" : p.status === "warning" ? "#d97706" : "#22c55e";
+      ctx.fillRect(x0, barY, w, barH);
+      const durTxt = p.duration_ms >= 1000 ? `${fmt(p.duration_ms / 1000, 2)} s (${fmt(p.duration_ms, 0)} ms)` : `${fmt(p.duration_ms, 0)} ms`;
+      const tx = Math.min(W - padR - durTxt.length * 7 - 4, x0 + w + 6);
+      ctx.fillStyle = "#cbd5e1";
+      ctx.fillText(durTxt, Math.max(labelW + 4, tx), barY + 12);
     }
   });
+
   if (st.firstPlayable) {
-    const x = labelW + (st.firstPlayable.start / span) * (W - labelW - 10);
-    ctx.strokeStyle = "#5b8dd9"; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(x, 10); ctx.lineTo(x, H - 10); ctx.stroke();
-    ctx.fillStyle = "#5b8dd9";
-    ctx.fillText("first playable frame", x + 4, 12);
+    const x = labelW + (st.firstPlayable.start / span) * plotW;
+    ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(x, topPad - 6); ctx.lineTo(x, H - bottomPad); ctx.stroke();
+    ctx.fillStyle = "#38bdf8";
+    ctx.fillText("▼ first playable", Math.min(W - 125, x + 4), H - bottomPad + 14);
   }
-  ctx.fillStyle = "#888";
-  ctx.fillText(`span 0 – ${fmt(span, 1)} s · total measured ${fmt(st.total, 0)} ms · unobserved phases are shown grey and are never timed`, 4, H - 4);
+
+  ctx.fillStyle = "#93a1b5";
+  ctx.fillText(`span 0 – ${fmt(span, 1)} s · total measured ${fmt(st.total, 0)} ms · unobserved phases are shown grey and are never timed`, 8, H - 10);
   return c;
 }
 
@@ -996,37 +1110,55 @@ function timelineWindow() {
 }
 function timelineCanvas(evs, from, to) {
   const c = document.createElement("canvas");
-  c.width = 900; c.height = 170; c.style.height = "170px";
+  const W = 900, H = 210;
+  c.width = W; c.height = H; c.style.height = "auto";
   const ctx = c.getContext("2d");
+  const padL = 62, padR = 18, padT = 16, padB = 42;
+  const plotW = W - padL - padR, plotH = H - padT - padB;
   const span = Math.max(0.001, to - from);
-  const x = (t) => (t - from) / span * 900;
+  const x = (t) => padL + ((t - from) / span) * plotW;
   const frames = evs.filter((e) => e.event_type === "frame");
-  const fmax = Math.max(33.33, ...frames.map((e) => durMs(e) || 0));
+  const fmax = Math.max(35, ...frames.map((e) => durMs(e) || 0));
+
+  ctx.font = "11px monospace";
+  [0, 33.33, fmax].forEach((v) => {
+    const y = padT + plotH - (Math.min(v, fmax) / fmax) * plotH;
+    ctx.strokeStyle = v === 33.33 ? "rgba(181,137,0,0.65)" : "rgba(148,163,184,0.16)";
+    ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(W - padR, y); ctx.stroke();
+    ctx.fillStyle = v === 33.33 ? "#fbbf24" : "#93a1b5";
+    ctx.fillText(`${fmt(v, v === 33.33 ? 1 : 0)} ms`, 6, y + 4);
+  });
+  for (let i = 0; i <= 5; i++) {
+    const t = from + span * (i / 5);
+    const tx = padL + (i / 5) * plotW;
+    ctx.fillStyle = "#93a1b5";
+    ctx.fillText(`${fmt(t, 1)}s`, Math.min(W - padR - 36, Math.max(padL, tx - 10)), padT + plotH + 15);
+  }
+
   frames.forEach((e) => {
     const t = tSec(e), d = durMs(e) || 0;
     if (t < from || t > to) return;
-    ctx.fillStyle = d > 50 ? "#b23a2e" : d > 33.33 ? "#b58900" : "#4caf7d";
-    ctx.fillRect(x(t), 150 - Math.min(d, fmax) / fmax * 90, 2, Math.min(d, fmax) / fmax * 90);
+    ctx.fillStyle = d > 50 ? "#f87171" : d > 33.33 ? "#fbbf24" : "#4ade80";
+    const h = Math.min(d, fmax) / fmax * plotH;
+    ctx.fillRect(x(t), padT + plotH - h, 2, h);
   });
-  ctx.strokeStyle = "#b58900"; ctx.beginPath();
-  ctx.moveTo(0, 150 - 33.33 / fmax * 90); ctx.lineTo(900, 150 - 33.33 / fmax * 90); ctx.stroke();
-  ctx.fillStyle = "#5b8dd9";
+  ctx.fillStyle = "#38bdf8";
   evs.filter((e) => e.event_type === "tick").forEach((e) => {
     const t = tSec(e); if (t < from || t > to) return;
-    ctx.fillRect(x(t), 158, 1, 6);
+    ctx.fillRect(x(t), padT + plotH + 2, 1.5, 5);
   });
-  ctx.fillStyle = "#b23a2e";
+  ctx.fillStyle = "#f87171";
   evs.filter((e) => typeof e.event_type === "string" && e.event_type.startsWith("incident.")).forEach((e) => {
     const t = tSec(e); if (t < from || t > to) return;
-    ctx.fillRect(x(t), 4, 2, 150);
+    ctx.fillRect(x(t), padT, 2, plotH);
   });
-  ctx.fillStyle = "#8e6cc8";
+  ctx.fillStyle = "#a78bfa";
   evs.filter((e) => e.event_type === "memory.gc").forEach((e) => {
     const t = tSec(e); if (t < from || t > to) return;
-    ctx.fillRect(x(t), 4, 1, 30);
+    ctx.fillRect(x(t), padT, 1.5, 28);
   });
-  ctx.fillStyle = "#888"; ctx.font = "11px monospace";
-  ctx.fillText(`frame bars (green <33.33 ms, amber <50 ms, red above) · tick marks (blue, bottom) · incidents (red, full height) · GC (purple, top) · window ${fmt(from, 1)}–${fmt(to, 1)} s of ${fmt(timelineWindow().span, 1)} s`, 4, 168);
+  ctx.fillStyle = "#93a1b5";
+  ctx.fillText(`frame bars (green <33.3 ms, amber <50 ms, red >50 ms) · ticks (blue) · incidents (red) · GC (purple) · ${fmt(from, 1)}–${fmt(to, 1)}s`, padL, H - 8);
   return c;
 }
 function renderTimeline(s) {

@@ -18,14 +18,14 @@ authors = "Modpack Observatory contributors"
 
 [[dependencies.observatory]]
 modId = "forge"
-type = "required"
+mandatory = true
 versionRange = "[47,)"
 ordering = "NONE"
 side = "BOTH"
 
 [[dependencies.observatory]]
 modId = "minecraft"
-type = "required"
+mandatory = true
 versionRange = "[1.20.1]"
 ordering = "NONE"
 side = "BOTH"

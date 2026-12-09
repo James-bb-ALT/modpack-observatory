@@ -214,12 +214,24 @@ public final class ObservatoryConfig {
     private ObservatoryConfig() {
     }
 
+    public static <T> T safeGet(ForgeConfigSpec spec, ForgeConfigSpec.ConfigValue<T> val) {
+        return spec.isLoaded() ? val.get() : val.getDefault();
+    }
+
+    public static <T> T commonOrDefault(ForgeConfigSpec.ConfigValue<T> val) {
+        return safeGet(COMMON_SPEC, val);
+    }
+
+    public static <T> T clientOrDefault(ForgeConfigSpec.ConfigValue<T> val) {
+        return safeGet(CLIENT_SPEC, val);
+    }
+
     public static boolean isEnabled() {
-        return MODE.get() != Mode.OFF;
+        return commonOrDefault(MODE) != Mode.OFF;
     }
 
     /** True when the current mode collects at least the given level. */
     public static boolean atLeast(Mode minimum) {
-        return MODE.get().ordinal() >= minimum.ordinal();
+        return commonOrDefault(MODE).ordinal() >= minimum.ordinal();
     }
 }
