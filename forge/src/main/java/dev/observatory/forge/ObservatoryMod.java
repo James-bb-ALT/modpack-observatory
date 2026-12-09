@@ -68,6 +68,7 @@ public final class ObservatoryMod {
     private final EventBusProfiler eventBusProfiler = new EventBusProfiler();
     private final MixinIndexCollector mixinIndexCollector = new MixinIndexCollector();
     private final IncidentRecorder incidentRecorder;
+    private final CpuSampler cpuSampler;
 
     private int serverTickCounter;
 
@@ -76,6 +77,7 @@ public final class ObservatoryMod {
         this.gameDir = FMLPaths.GAMEDIR.get();
         String role = FMLEnvironment.dist.isDedicatedServer() ? "dedicated-server" : "client";
         this.recorder = new SessionRecorder(gameDir, role);
+        this.cpuSampler = new CpuSampler(recorder);
         this.startupTracker = new StartupTracker(recorder, constructStartNs);
         this.startupTracker.setWarm(false, "no warm-cache detection in this slice");
         this.networkTracker = new NetworkTracker(recorder);
@@ -171,6 +173,7 @@ public final class ObservatoryMod {
                         mixinIndexCollector.index().overlaps().size(),
                         mixinIndexCollector.index().skipped().size());
             }
+            cpuSampler.configureAttribution(modIndex, mixinIndexCollector.index());
             LOGGER.info("[observatory] M6 capability gaps: network: {}; io: {}; eventbus: {}; mixin: {}; incident: {}",
                     NetworkTracker.capabilityGap(), IoTracker.capabilityGap(),
                     EventBusProfiler.capabilityGap(),
@@ -194,14 +197,61 @@ public final class ObservatoryMod {
 
     @SubscribeEvent
     public void onServerStarting(ServerStartingEvent event) {
-        if (ObservatoryConfig.AUTO_RECORD_ON_WORLD_LOAD.get() && ObservatoryConfig.isEnabled()) {
+        if (ObservatoryConfig.serverOrDefault(ObservatoryConfig.AUTO_RECORD_ON_WORLD_LOAD)
+                && ObservatoryConfig.isEnabled()) {
             if (recorder.start(modIndex) != null) {
                 emitCapabilities();
+                flushStartupPhases();
+                flushMixinIndex();
+                cpuSampler.start();
             }
         }
         incidentRecorder.startMonitor();
         if (ObservatoryConfig.EVENTBUS_PROFILE_ENABLED.get()) {
             eventBusProfiler.startWindow(ObservatoryConfig.EVENTBUS_PROFILE_MAX_SECONDS.get());
+        }
+    }
+
+    private void flushStartupPhases() {
+        java.util.List<StartupWaterfall.Phase> phases = startupTracker.waterfall().phases();
+        if (phases.isEmpty()) {
+            return;
+        }
+        long originNs = phases.get(0).startNs();
+        for (StartupWaterfall.Phase p : phases) {
+            java.util.Map<String, Object> attrs = new java.util.LinkedHashMap<>();
+            attrs.put("phase", p.name());
+            attrs.put("start_offset_s", Math.max(0.0, (p.startNs() - originNs) / 1_000_000_000.0));
+            attrs.put("mod_id", p.modId());
+            attrs.put("status", p.status());
+            attrs.put("cache_hit", false);
+            if (!Double.isNaN(p.durationMs())) {
+                attrs.put("duration_ms", p.durationMs());
+            }
+            if (p.note() != null && !p.note().isEmpty()) {
+                attrs.put("note", p.note());
+            }
+            recorder.recordEvent("startup.phase", "startup", attrs);
+        }
+    }
+
+    private void flushMixinIndex() {
+        int emitted = 0;
+        for (MixinIndex.MixinConfig cfg : mixinIndexCollector.index().configs()) {
+            if (emitted >= 200) {
+                break;
+            }
+            java.util.Map<String, Object> attrs = new java.util.LinkedHashMap<>();
+            attrs.put("mod_id", cfg.modId());
+            attrs.put("config", cfg.configFile());
+            attrs.put("package", cfg.pkg());
+            attrs.put("side", cfg.side());
+            attrs.put("mixin_count", cfg.mixinClasses().size()
+                    + cfg.clientMixins().size() + cfg.serverMixins().size());
+            attrs.put("refmap", cfg.refmap());
+            attrs.put("status", "indexed");
+            recorder.recordEvent("mixin.transform", "mixin", attrs);
+            emitted++;
         }
     }
 
@@ -246,6 +296,7 @@ public final class ObservatoryMod {
 
     @SubscribeEvent
     public void onServerStopping(ServerStoppingEvent event) {
+        cpuSampler.stop();
         incidentRecorder.stopMonitor();
         eventBusProfiler.stopWindow();
         if (recorder.isRecording()) {
@@ -264,7 +315,11 @@ public final class ObservatoryMod {
         double lastMs = tickTracker.lastServerTickMs();
         incidentRecorder.noteServerTick(System.nanoTime(),
                 Double.isNaN(lastMs) ? 0 : (long) (lastMs * 1_000_000));
-        if (++serverTickCounter % 20 != 0) {
+        int tickSeq = ++serverTickCounter;
+        if (recorder.isRecording() && !Double.isNaN(lastMs) && lastMs > 0) {
+            recorder.recordTick("server", tickSeq, (long) (lastMs * 1_000_000.0));
+        }
+        if (tickSeq % 20 != 0) {
             recordTickProfile(tickStartNs);
             return;
         }

@@ -96,12 +96,15 @@ function stats() {
   const frames = evs.filter((e) => e.event_type === "frame").map(durMs).filter((x) => x !== null);
   const ticks = evs.filter((e) => e.event_type === "tick").map(durMs).filter((x) => x !== null);
   const mem = evs.filter((e) => e.event_type === "memory.sample" || e.event_type === "memory.heap" || e.event_type === "memory.native");
-  const heap = mem.map((e) => e.attributes && e.attributes.heap_used_mb).filter((x) => typeof x === "number");
-  const rss = mem.map((e) => e.attributes && (e.attributes.rss_mb ?? e.attributes.rss_used_mb)).filter((x) => typeof x === "number");
-  const vram = mem.map((e) => e.attributes && e.attributes.vram_used_mb).filter((x) => typeof x === "number");
-  const gpuQ = evs.filter((e) => e.event_type === "gpu.query").map((e) => e.attributes && e.attributes.duration_ms).filter((x) => typeof x === "number");
+  const heap = mem.map((e) => e.attributes && (e.attributes.heap_used_mb ?? e.attributes["heap.used_mb"])).filter((x) => typeof x === "number");
+  const rss = mem.map((e) => e.attributes && (e.attributes.rss_mb ?? e.attributes["rss.mb"] ?? e.attributes.rss_used_mb)).filter((x) => typeof x === "number");
+  const vram = mem.map((e) => e.attributes && (e.attributes.vram_used_mb ?? e.attributes["vram.used_mb"])).filter((x) => typeof x === "number");
+  const gpuQ = evs.filter((e) => e.event_type === "gpu.query").map((e) => e.attributes && (e.attributes.duration_ms ?? e.attributes.gpu_ms ?? e.attributes.gpu_duration_ms)).filter((x) => typeof x === "number");
   const mods = {};
-  evs.forEach((e) => { if (e.mod_id) mods[e.mod_id] = (mods[e.mod_id] || 0) + 1; });
+  evs.forEach((e) => {
+    const mid = e.mod_id || (e.attributes && e.attributes.mod_id);
+    if (mid) mods[mid] = (mods[mid] || 0) + 1;
+  });
   return { evs, frames, ticks, heap,
     fps: frames.length && state.rangeTo > state.rangeFrom
       ? frames.length / (state.rangeTo - state.rangeFrom) : null,
@@ -300,15 +303,15 @@ function linregSlope(xs, ys) {
 function memStats(evs) {
   const samples = evs.filter((e) => ["memory.sample", "memory.heap", "memory.native"].includes(e.event_type));
   const num = (a, ...ks) => { for (const k of ks) { const v = a && a[k]; if (typeof v === "number") return v; } return null; };
-  const series = (key) => samples.map((e) => [tSec(e), num(e.attributes, key)]).filter((p) => p[1] !== null);
-  const heap = series("heap_used_mb");
-  const afterGc = samples.map((e) => [tSec(e), num(e.attributes, "heap_used_after_gc_mb", "heap_after_gc_mb")]).filter((p) => p[1] !== null);
+  const series = (...keys) => samples.map((e) => [tSec(e), num(e.attributes, ...keys)]).filter((p) => p[1] !== null);
+  const heap = series("heap_used_mb", "heap.used_mb");
+  const afterGc = series("heap_used_after_gc_mb", "heap_after_gc_mb", "heap.post_gc_mb");
   const span = state.rangeTo - state.rangeFrom;
   const warmup = Math.max(20, 0.25 * span);
   const fit = afterGc.filter((p) => p[0] - (afterGc[0] ? afterGc[0][0] : 0) >= warmup);
   const slope = fit.length >= 2 ? linregSlope(fit.map((p) => p[0]), fit.map((p) => p[1])) : null;
   const gcEvents = evs.filter((e) => e.event_type === "memory.gc");
-  const gcMs = gcEvents.reduce((a, e) => a + (num(e.attributes, "duration_ms", "gc_duration_ms") || 0), 0);
+  const gcMs = gcEvents.reduce((a, e) => a + (num(e.attributes, "duration_ms", "gc_duration_ms", "gc.last_duration_ms") || 0), 0);
   const hist = {};
   evs.filter((e) => e.event_type === "memory.histogram").forEach((e) => {
     const a = e.attributes || {};
@@ -322,13 +325,16 @@ function memStats(evs) {
   return { samples, heap, afterGc, slope: slope === null ? null : slope * 60, fitSamples: fit.length,
     warmup, gcEvents, gcMs, gcOverhead: span > 0 ? gcMs / (span * 1000) * 100 : null,
     hist, suspects, lifecycle, retainedRows,
-    allocMax: Math.max(0, ...samples.map((e) => num(e.attributes, "alloc_rate_mb_s") || 0)),
-    rss: series("rss_mb"), native: series("native_mb"), vram: series("vram_used_mb"), direct: series("direct_buffer_mb") };
+    allocMax: Math.max(0, ...samples.map((e) => num(e.attributes, "alloc_rate_mb_s", "alloc.rate_mb_s") || 0)),
+    rss: series("rss_mb", "rss.mb", "rss_used_mb"),
+    native: series("native_mb", "nonheap.used_mb"),
+    vram: series("vram_used_mb", "vram.used_mb"),
+    direct: series("direct_buffer_mb", "direct.used_mb") };
 }
 
 function gpuStats(evs) {
   const num = (a, ...ks) => { for (const k of ks) { const v = a && a[k]; if (typeof v === "number") return v; } return null; };
-  const queries = evs.filter((e) => e.event_type === "gpu.query").map((e) => ({ t: tSec(e), dur: num(e.attributes, "duration_ms", "gpu_duration_ms"), pass: (e.attributes || {}).pass || (e.attributes || {}).phase || "unknown", backlog: num(e.attributes, "backlog"), age: num(e.attributes, "query_age_frames"), avail: (e.attributes || {}).available !== false, frame: e.frame_id ?? (e.attributes || {}).frame_id }));
+  const queries = evs.filter((e) => e.event_type === "gpu.query").map((e) => ({ t: tSec(e), dur: num(e.attributes, "duration_ms", "gpu_duration_ms", "gpu_ms"), pass: (e.attributes || {}).pass || (e.attributes || {}).phase || (e.attributes || {}).label || "unknown", backlog: num(e.attributes, "backlog"), age: num(e.attributes, "query_age_frames"), avail: (e.attributes || {}).available !== false, frame: e.frame_id ?? (e.attributes || {}).frame_id }));
   const frames = evs.filter((e) => e.event_type === "frame").length;
   const durs = queries.map((q) => q.dur).filter((x) => x !== null);
   const avail = queries.filter((q) => q.avail && q.dur !== null).length;

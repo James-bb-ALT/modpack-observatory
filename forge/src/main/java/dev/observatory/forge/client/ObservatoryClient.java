@@ -117,6 +117,10 @@ public final class ObservatoryClient {
         mod.incidentRecorder().noteRenderTick(nowNs,
                 Double.isNaN(lastFrameMs) ? 0 : (long) (lastFrameMs * 1_000_000));
         updateExpectedStateAndMarkers(nowNs);
+        if (mod.recorder().isRecording() && !Double.isNaN(lastFrameMs) && lastFrameMs > 0) {
+            mod.recorder().recordFrame(frameTracker.snapshot().framesSeen(),
+                    (long) (lastFrameMs * 1_000_000.0));
+        }
         if (++clientTickCounter % 20 != 0) {
             return;
         }
@@ -131,11 +135,14 @@ public final class ObservatoryClient {
         // GPU timer results (delayed, non-blocking) + GL ledger aggregate, 1 Hz.
         if (gpuTimerQueries != null) {
             for (GpuTimerQueries.GpuSample s : gpuTimerQueries.drainRecent()) {
+                double gpuMs = s.gpuNs() / 1_000_000.0;
                 mod.recorder().recordEvent("gpu.query", "gpu", java.util.Map.of(
                         "label", s.label(),
+                        "pass", s.label(),
                         "frame_index", s.frameIndex(),
                         "gpu_ns", s.gpuNs(),
-                        "gpu_ms", s.gpuNs() / 1_000_000.0));
+                        "gpu_ms", gpuMs,
+                        "duration_ms", gpuMs));
             }
         }
         if (glLedger != null) {

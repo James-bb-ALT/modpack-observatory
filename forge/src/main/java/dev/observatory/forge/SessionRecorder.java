@@ -162,6 +162,35 @@ public final class SessionRecorder {
         emit("session.mark", "session", null, null, Map.of("text", text == null ? "" : text));
     }
 
+    /** Records a sampled or measured frame event with duration_ns for dashboard/CLI charts. */
+    public void recordFrame(long frameId, long durationNs) {
+        if (!recording || !ObservatoryConfig.commonOrDefault(ObservatoryConfig.RECORD_FRAMES) || durationNs <= 0) {
+            return;
+        }
+        emitFull("frame", "render", frameId, null, durationNs, "Render thread", "minecraft",
+                Map.of("duration_ms", durationNs / 1_000_000.0), "sampled", "high");
+    }
+
+    /** Records a tick event with duration_ns for dashboard/CLI MSPT & timeline. */
+    public void recordTick(String side, long tickId, long durationNs) {
+        if (!recording || durationNs <= 0) {
+            return;
+        }
+        String threadName = "server".equals(side) ? "Server thread" : "Render thread";
+        emitFull("tick", "tick", null, tickId, durationNs, threadName, "minecraft",
+                Map.of("side", side, "duration_ms", durationNs / 1_000_000.0), "measured", "high");
+    }
+
+    /** Records a sampled CPU execution span for flamegraphs and mod attribution. */
+    public void recordSpan(String name, String threadName, String modId, long durationNs,
+            Map<String, Object> attributes) {
+        if (!recording || durationNs <= 0) {
+            return;
+        }
+        emitFull("span", "cpu", null, null, durationNs, threadName, modId,
+                attributes, "sampled", "medium");
+    }
+
     /** One-second frame aggregate (client side). All values are measured, never estimated. */
     public void recordFrameAggregate(double fps, double frameP50Ms, double frameP95Ms,
             double frameP99Ms, double frameMaxMs, double frameOnePercentLowMs,
@@ -217,24 +246,30 @@ public final class SessionRecorder {
         }
         Map<String, Object> a = new java.util.LinkedHashMap<>();
         putMb(a, "heap.used_mb", s.heapUsedMB());
+        putMb(a, "heap_used_mb", s.heapUsedMB());
         putMb(a, "heap.committed_mb", s.heapCommittedMB());
         putMb(a, "heap.max_mb", s.heapMaxMB());
+        putMb(a, "heap_max_mb", s.heapMaxMB());
         putMb(a, "nonheap.used_mb", s.nonHeapUsedMB());
         putMb(a, "heap.post_gc_mb", s.heapUsedAfterGcMB());
+        putMb(a, "heap_used_after_gc_mb", s.heapUsedAfterGcMB());
         putMb(a, "metaspace.used_mb", s.metaspaceUsedMB());
         putMb(a, "metaspace.committed_mb", s.metaspaceCommittedMB());
         putMb(a, "codecache.used_mb", s.codeCacheUsedMB());
         a.put("classes.loaded", s.loadedClassCount());
         a.put("classes.unloaded", s.unloadedClassCount());
         putMb(a, "direct.used_mb", s.directUsedMB());
+        putMb(a, "direct_buffer_mb", s.directUsedMB());
         putMb(a, "direct.capacity_mb", s.directCapacityMB());
         putMb(a, "mapped.used_mb", s.mappedUsedMB());
         putMb(a, "mapped.capacity_mb", s.mappedCapacityMB());
         putMb(a, "rss.mb", s.rssMB());
+        putMb(a, "rss_mb", s.rssMB());
         putMb(a, "system.total_mb", s.systemTotalMB());
         putMb(a, "system.available_mb", s.systemFreeMB());
         if (!Double.isNaN(s.allocationRateMBps())) {
             a.put("alloc.rate_mb_s", s.allocationRateMBps());
+            a.put("alloc_rate_mb_s", s.allocationRateMBps());
         }
         a.put("gc.count", s.gcCollections());
         a.put("gc.time_ms", s.gcTimeMs());
@@ -304,10 +339,18 @@ public final class SessionRecorder {
 
     private void emit(String eventType, String category, Long frameId, Long tickId,
             Map<String, Object> attributes, String measurementKind, String confidence) {
+        emitFull(eventType, category, frameId, tickId, null, Thread.currentThread().getName(), null,
+                attributes, measurementKind, confidence);
+    }
+
+    private void emitFull(String eventType, String category, Long frameId, Long tickId,
+            Long durationNs, String threadName, String modId,
+            Map<String, Object> attributes, String measurementKind, String confidence) {
         if (!recording && !"session.start".equals(eventType)) {
             return;
         }
-        String json = buildEventJson(eventType, category, frameId, tickId, attributes, measurementKind, confidence);
+        String json = buildEventJson(eventType, category, frameId, tickId, durationNs, threadName, modId,
+                attributes, measurementKind, confidence);
         // Non-blocking offer: the game thread must never wait on the writer.
         if (!queue.offer(json)) {
             dropped.incrementAndGet();
@@ -315,6 +358,7 @@ public final class SessionRecorder {
     }
 
     private String buildEventJson(String eventType, String category, Long frameId, Long tickId,
+            Long durationNs, String threadName, String modId,
             Map<String, Object> attributes, String measurementKind, String confidence) {
         long tsNs = System.nanoTime();
         StringBuilder sb = new StringBuilder(512);
@@ -328,6 +372,15 @@ public final class SessionRecorder {
         field(sb, "ts_ns", tsNs, true);
         field(sb, "clock_domain", "process-monotonic", false);
         field(sb, "thread_id", Thread.currentThread().getId(), true);
+        if (threadName != null) {
+            field(sb, "thread_name", threadName, false);
+        }
+        if (durationNs != null) {
+            field(sb, "duration_ns", durationNs, true);
+        }
+        if (modId != null) {
+            field(sb, "mod_id", modId, false);
+        }
         field(sb, "event_type", eventType, false);
         field(sb, "category", category, false);
         field(sb, "frame_id", frameId, true);

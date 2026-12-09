@@ -207,7 +207,7 @@ public final class ObservatoryConfig {
         ForgeConfigSpec.Builder server = new ForgeConfigSpec.Builder();
         server.comment("Modpack Observatory — server settings");
         AUTO_RECORD_ON_WORLD_LOAD = server.comment("Start a recording session automatically when the server finishes loading a world.")
-                .define("autoRecordOnWorldLoad", false);
+                .define("autoRecordOnWorldLoad", true);
         SERVER_SPEC = server.build();
     }
 
@@ -224,6 +224,10 @@ public final class ObservatoryConfig {
 
     public static <T> T clientOrDefault(ForgeConfigSpec.ConfigValue<T> val) {
         return safeGet(CLIENT_SPEC, val);
+    }
+
+    public static <T> T serverOrDefault(ForgeConfigSpec.ConfigValue<T> val) {
+        return safeGet(SERVER_SPEC, val);
     }
 
     public static boolean isEnabled() {

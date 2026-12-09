@@ -34,7 +34,7 @@ public final class ObservatoryHud {
     private static final int SPARKLINE_WIDTH = 120;
     private static final int SPARKLINE_HEIGHT = 18;
 
-    private static volatile boolean visibleOverride = true;
+    private static volatile boolean visibleOverride = false;
 
     private final ObservatoryMod mod;
     private final FrameTracker frameTracker;
@@ -50,8 +50,9 @@ public final class ObservatoryHud {
     }
 
     /** Toggles the HUD on/off (F9 by default). Persists only for the session. */
-    public static void toggle() {
+    public static boolean toggle() {
         visibleOverride = !visibleOverride;
+        return visibleOverride;
     }
 
     @SubscribeEvent
