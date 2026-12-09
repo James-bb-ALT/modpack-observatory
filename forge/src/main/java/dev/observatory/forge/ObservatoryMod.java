@@ -100,7 +100,7 @@ public final class ObservatoryMod {
         ModLoadingContext.get().registerConfig(ModConfig.Type.SERVER, ObservatoryConfig.SERVER_SPEC);
 
         FMLJavaModLoadingContext.get().getModEventBus().addListener(this::onCommonSetup);
-        FMLJavaModLoadingContext.get().getModEventBus().register(startupTracker);
+        startupTracker.registerModBus(FMLJavaModLoadingContext.get().getModEventBus());
         MinecraftForge.EVENT_BUS.register(tickTracker);
         MinecraftForge.EVENT_BUS.register(worldgenTracker);
         MinecraftForge.EVENT_BUS.register(entityTracker);

@@ -6,6 +6,7 @@ import net.minecraftforge.event.server.ServerAboutToStartEvent;
 import net.minecraftforge.event.server.ServerStartedEvent;
 import net.minecraftforge.event.server.ServerStoppedEvent;
 import net.minecraftforge.event.level.LevelEvent;
+import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
 import net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent;
@@ -67,9 +68,24 @@ public final class StartupTracker {
         waterfall.setWarm(warm, basis);
     }
 
+    /**
+     * Registers mod-bus lifecycle handlers explicitly via {@code addListener}
+     * because {@link net.minecraftforge.eventbus.api.BusBuilder} on the mod
+     * bus rejects {@code register(this)} when the same class also holds
+     * Forge-bus {@code @SubscribeEvent} methods such as {@link #onLevelLoad}.
+     */
+    public void registerModBus(IEventBus modBus) {
+        modBus.addListener(this::onCommonSetup);
+        modBus.addListener(this::onClientSetup);
+        modBus.addListener(this::onDedicatedServerSetup);
+        modBus.addListener(this::onInterModEnqueue);
+        modBus.addListener(this::onInterModProcess);
+        modBus.addListener(this::onLoadComplete);
+        modBus.addListener(this::onRegister);
+    }
+
     // ---- mod-bus lifecycle (own mod only) ----
 
-    @SubscribeEvent
     public void onCommonSetup(FMLCommonSetupEvent event) {
         long now = System.nanoTime();
         waterfall.endPhase("construct", now, "ok");
@@ -77,7 +93,6 @@ public final class StartupTracker {
         emitPhaseStart("common-setup", now);
     }
 
-    @SubscribeEvent
     public void onClientSetup(FMLClientSetupEvent event) {
         long now = System.nanoTime();
         waterfall.endPhase("common-setup", now, "ok");
@@ -86,7 +101,6 @@ public final class StartupTracker {
         emitPhaseStart("client-setup", now);
     }
 
-    @SubscribeEvent
     public void onDedicatedServerSetup(FMLDedicatedServerSetupEvent event) {
         long now = System.nanoTime();
         waterfall.endPhase("common-setup", now, "ok");
@@ -95,7 +109,6 @@ public final class StartupTracker {
         emitPhaseStart("dedicated-server-setup", now);
     }
 
-    @SubscribeEvent
     public void onInterModEnqueue(InterModEnqueueEvent event) {
         long now = System.nanoTime();
         endSetupPhase(now);
@@ -103,7 +116,6 @@ public final class StartupTracker {
         emitPhaseStart("intermod-enqueue", now);
     }
 
-    @SubscribeEvent
     public void onInterModProcess(InterModProcessEvent event) {
         long now = System.nanoTime();
         waterfall.endPhase("intermod-enqueue", now, "ok");
@@ -112,7 +124,6 @@ public final class StartupTracker {
         emitPhaseStart("intermod-process", now);
     }
 
-    @SubscribeEvent
     public void onLoadComplete(FMLLoadCompleteEvent event) {
         long now = System.nanoTime();
         waterfall.endPhase("intermod-process", now, "ok");
@@ -123,7 +134,6 @@ public final class StartupTracker {
         emitPhaseEnd("load-complete", now, "ok");
     }
 
-    @SubscribeEvent
     public void onRegister(RegisterEvent event) {
         // Registry init duration is not measurable from this event; only
         // the registry key + count are recorded (see class header).
