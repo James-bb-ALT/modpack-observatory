@@ -1,0 +1,107 @@
+{
+  "manifest_kind": "mods-manifest-synthetic",
+  "synthetic": true,
+  "oracle": "crash on world load when examplemod-c is present with its dependency",
+  "mods": [
+    {
+      "id": "minecraft",
+      "version": "1.20.1"
+    },
+    {
+      "id": "forge",
+      "version": "47.4.0",
+      "dependencies": [
+        {
+          "id": "minecraft"
+        }
+      ]
+    },
+    {
+      "id": "observatory",
+      "version": "0.1.0",
+      "dependencies": [
+        {
+          "id": "forge"
+        }
+      ]
+    },
+    {
+      "id": "examplelib",
+      "version": "0.9.0",
+      "dependencies": [
+        {
+          "id": "forge"
+        }
+      ]
+    },
+    {
+      "id": "examplemod-a",
+      "version": "1.0.0",
+      "dependencies": [
+        {
+          "id": "forge"
+        }
+      ]
+    },
+    {
+      "id": "examplemod-b",
+      "version": "1.0.0",
+      "dependencies": [
+        {
+          "id": "forge"
+        },
+        {
+          "id": "examplemod-a"
+        }
+      ]
+    },
+    {
+      "id": "examplemod-c",
+      "version": "1.0.0",
+      "dependencies": [
+        {
+          "id": "forge"
+        },
+        {
+          "id": "examplelib"
+        }
+      ]
+    },
+    {
+      "id": "examplemod-d",
+      "version": "1.0.0",
+      "dependencies": [
+        {
+          "id": "forge"
+        }
+      ]
+    },
+    {
+      "id": "examplemod-e",
+      "version": "1.0.0",
+      "dependencies": [
+        {
+          "id": "forge"
+        }
+      ]
+    },
+    {
+      "id": "examplemod-f",
+      "version": "1.0.0",
+      "dependencies": [
+        {
+          "id": "forge"
+        }
+      ]
+    },
+    {
+      "id": "examplemod-g",
+      "version": "1.0.0",
+      "dependencies": [
+        {
+          "id": "forge"
+        }
+      ]
+    }
+  ]
+}

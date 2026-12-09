@@ -1,0 +1,795 @@
+openapi: 3.1.0
+info:
+  title: Modpack Observatory local API
+  version: 1.0.0
+  description: |
+    Local, loopback-only HTTP API for the Modpack Observatory dashboard and CLI,
+    as specified in the source prompt §5.4. This file is the v1 contract; the
+    server is NOT implemented yet (see docs/ROADMAP.md, M2/M7). Rules that bind
+    the implementation:
+
+    - Bind loopback only (127.0.0.1 / ::1). Never 0.0.0.0 by default.
+    - Mutations (POST) require the random per-session token (header
+      `X-Observatory-Token`); the token never appears in URLs or shared logs.
+    - CORS / origin restricted to the bundled dashboard origin.
+    - No path traversal, no arbitrary command execution, no arbitrary
+      filesystem reads. Export paths are controlled and confirmed.
+    - Paginated everywhere; `limit` is capped server-side.
+    - `measurement_kind` is always present on metric payloads; missing data
+      is `not measured`, never rendered as zero.
+servers:
+  - url: http://127.0.0.1:PORT/v1
+    description: Loopback only. PORT is chosen at startup and printed by the dashboard/CLI; no fixed default port is promised here.
+tags:
+  - name: sessions
+  - name: frames
+  - name: events
+  - name: threads
+  - name: mods
+  - name: memory
+  - name: worldgen
+  - name: findings
+  - name: incidents
+  - name: capture
+paths:
+  /capabilities:
+    get:
+      tags: [sessions]
+      summary: Collector capabilities and adapter status
+      responses:
+        '200':
+          description: Capabilities of this instance (collectors, adapters, measurement kinds available).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Capabilities'
+  /sessions:
+    get:
+      tags: [sessions]
+      summary: List sessions
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Paginated session list.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionList'
+  /sessions/{id}:
+    get:
+      tags: [sessions]
+      summary: Session metadata and manifest
+      parameters:
+        - $ref: '#/components/parameters/SessionId'
+      responses:
+        '200':
+          description: Session manifest (environment fingerprint, modlist hashes, clock-offset estimate and error, dropped-event counts).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /sessions/{id}/overview:
+    get:
+      tags: [sessions]
+      summary: Session KPIs for the Overview page
+      parameters:
+        - $ref: '#/components/parameters/SessionId'
+        - $ref: '#/components/parameters/FromNs'
+        - $ref: '#/components/parameters/ToNs'
+      responses:
+        '200':
+          description: KPI summary (FPS, frame percentiles, MSPT, CPU, heap, drops, findings by severity). All values carry measurement_kind.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Overview'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /sessions/{id}/frames:
+    get:
+      tags: [frames]
+      summary: Frame series / frame list
+      parameters:
+        - $ref: '#/components/parameters/SessionId'
+        - $ref: '#/components/parameters/FromNs'
+        - $ref: '#/components/parameters/ToNs'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Frames in the range (downsampled with min/max preserved when the range is large).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FrameList'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /sessions/{id}/events:
+    get:
+      tags: [events]
+      summary: Query events
+      parameters:
+        - $ref: '#/components/parameters/SessionId'
+        - $ref: '#/components/parameters/FromNs'
+        - $ref: '#/components/parameters/ToNs'
+        - name: mod_id
+          in: query
+          schema: {type: string}
+        - name: thread_id
+          in: query
+          schema: {type: integer}
+        - name: event_type
+          in: query
+          schema: {type: string}
+        - name: category
+          in: query
+          schema: {type: string}
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Events matching the filters, in sequence order. Event objects follow schemas/event-v1.json (expanded form).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventList'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /sessions/{id}/threads:
+    get:
+      tags: [threads]
+      summary: Thread / pool summary
+      parameters:
+        - $ref: '#/components/parameters/SessionId'
+        - $ref: '#/components/parameters/FromNs'
+        - $ref: '#/components/parameters/ToNs'
+      responses:
+        '200':
+          description: Per-thread CPU/wall/state summary and pool queue stats.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ThreadList'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /sessions/{id}/mods:
+    get:
+      tags: [mods]
+      summary: Per-mod ranking
+      parameters:
+        - $ref: '#/components/parameters/SessionId'
+        - $ref: '#/components/parameters/FromNs'
+        - $ref: '#/components/parameters/ToNs'
+      responses:
+        '200':
+          description: Mod ranking with coverage percentages and shared/unknown bucket.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ModList'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /sessions/{id}/memory:
+    get:
+      tags: [memory]
+      summary: Memory summary
+      parameters:
+        - $ref: '#/components/parameters/SessionId'
+        - $ref: '#/components/parameters/FromNs'
+        - $ref: '#/components/parameters/ToNs'
+      responses:
+        '200':
+          description: Heap/RSS/native/VRAM series (sampled, 1 Hz default), GC markers, post-GC live set, leak suspects.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemorySummary'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /sessions/{id}/gpu:
+    get:
+      tags: [gpu]
+      summary: GPU / render summary
+      parameters:
+        - $ref: '#/components/parameters/SessionId'
+        - $ref: '#/components/parameters/FromNs'
+        - $ref: '#/components/parameters/ToNs'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Timer-query coverage and durations (CPU submit vs GPU kept separate, never summed), pass breakdown, GL ledger with orphans, hardware sensors when measured. Absent metrics are not measured, never zero.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  session_id: {type: string}
+                  synthetic: {type: boolean}
+                  timer_queries:
+                    type: object
+                    properties:
+                      results: {type: integer}
+                      coverage: {type: number}
+                      backlog_max: {type: integer}
+                      p50_ms: {type: number}
+                      p95_ms: {type: number}
+                      p99_ms: {type: number}
+                      max_ms: {type: number}
+                      measurement_kind: {type: string}
+                  gl_ledger:
+                    type: object
+                    properties:
+                      resources: {type: integer}
+                      live: {type: integer}
+                      live_estimated_bytes: {type: integer}
+                      orphans: {type: integer}
+                      measurement_kind: {type: string}
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /sessions/{id}/worldgen:
+    get:
+      tags: [worldgen]
+      summary: Worldgen / chunk summary
+      parameters:
+        - $ref: '#/components/parameters/SessionId'
+        - $ref: '#/components/parameters/FromNs'
+        - $ref: '#/components/parameters/ToNs'
+      responses:
+        '200':
+          description: Chunk throughput, per-stage/per-feature costs, ticket summary, duplicate-work summary, LOD pipeline summary.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorldgenSummary'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /sessions/{id}/entities:
+    get:
+      tags: [entities]
+      summary: Entity / block-entity rankings
+      parameters:
+        - $ref: '#/components/parameters/SessionId'
+        - $ref: '#/components/parameters/FromNs'
+        - $ref: '#/components/parameters/ToNs'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Per-type entity and block-entity costs, aggregate vs per-instance, dimension/chunk breakdown. All values carry measurement_kind.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  session_id: {type: string}
+                  synthetic: {type: boolean}
+                  entities:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        registry_id: {type: string}
+                        mod_id: {type: string}
+                        dimension: {type: string}
+                        count: {type: integer}
+                        total_ms: {type: number}
+                        mean_ms: {type: number}
+                        p99_ms: {type: number}
+                        per_instance_ms: {type: number}
+                        measurement_kind: {type: string}
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /sessions/{id}/findings:
+    get:
+      tags: [findings]
+      summary: Diagnostic findings
+      parameters:
+        - $ref: '#/components/parameters/SessionId'
+        - name: severity
+          in: query
+          schema: {type: string, enum: [info, low, medium, high, critical]}
+        - name: status
+          in: query
+          schema: {type: string, enum: [confirmed, probable, suspected, inconclusive]}
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Findings ordered by impact, with evidence references.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FindingList'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /sessions/{id}/startup:
+    get:
+      tags: [startup]
+      summary: Startup waterfall
+      parameters:
+        - $ref: '#/components/parameters/SessionId'
+      responses:
+        '200':
+          description: Startup phases with durations; phases before the mod entrypoint are unobserved (duration null), never invented.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  session_id: {type: string}
+                  synthetic: {type: boolean}
+                  start_kind: {type: string, enum: [cold, warm, unknown]}
+                  total_measured_ms: {type: number}
+                  phases:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        phase: {type: string}
+                        duration_ms: {type: number, nullable: true}
+                        measurement_kind: {type: string}
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /sessions/{id}/network:
+    get:
+      tags: [network]
+      summary: Network / I/O summary (payload-free)
+      parameters:
+        - $ref: '#/components/parameters/SessionId'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Packet channels (count/s, bytes/s, size p95, encode/handler latency, errors) and disk I/O by subsystem. No payload is ever stored or returned.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  session_id: {type: string}
+                  synthetic: {type: boolean}
+                  channels:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        channel: {type: string}
+                        direction: {type: string}
+                        packets_per_s: {type: number}
+                        bytes_per_s: {type: number}
+                        measurement_kind: {type: string}
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /sessions/{id}/mixins:
+    get:
+      tags: [mixins]
+      summary: Mixin / EventBus index
+      parameters:
+        - $ref: '#/components/parameters/SessionId'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Mixin transforms by target, overlap classification (indicator, never a confirmed conflict), EventBus listener rankings.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  session_id: {type: string}
+                  synthetic: {type: boolean}
+                  transforms: {type: integer}
+                  overlaps:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        target: {type: string}
+                        classification: {type: string}
+                        verdict: {type: string}
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /sessions/{id}/incidents:
+    get:
+      tags: [incidents]
+      summary: Incidents (crash / freeze / OOM)
+      parameters:
+        - $ref: '#/components/parameters/SessionId'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Incident list with T-minus timeline links and attachment manifest.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IncidentList'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /capture:
+    post:
+      tags: [capture]
+      summary: Start a capture
+      security: [{sessionToken: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                mode: {type: string, enum: [off, passive, standard, investigation, deep-trace]}
+                duration_s: {type: integer, minimum: 1, maximum: 3600}
+              required: [mode]
+      responses:
+        '201':
+          description: Capture started; returns session id.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /capture/{id}/stop:
+    post:
+      tags: [capture]
+      summary: Stop a capture
+      security: [{sessionToken: []}]
+      parameters:
+        - $ref: '#/components/parameters/SessionId'
+      responses:
+        '200':
+          description: Capture stopped.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /sessions/{id}/mark:
+    post:
+      tags: [capture]
+      summary: Add a log marker to the running session
+      security: [{sessionToken: []}]
+      parameters:
+        - $ref: '#/components/parameters/SessionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                text: {type: string, maxLength: 280}
+              required: [text]
+      responses:
+        '201':
+          description: Marker recorded.
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /sessions/{id}/export:
+    post:
+      tags: [capture]
+      summary: Export a session / incident bundle
+      security: [{sessionToken: []}]
+      parameters:
+        - $ref: '#/components/parameters/SessionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                format: {type: string, enum: [session.zip, incident.zip, perfetto-json, jsonl]}
+                include_heap_dump: {type: boolean, default: false, description: "Opt-in only; heap dumps are never in the default bundle."}
+                redact: {type: boolean, default: true}
+              required: [format]
+      responses:
+        '202':
+          description: Export queued; returns a job id and the controlled output path.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  job_id: {type: string}
+                  output_path: {type: string}
+                  redaction_report: {type: string}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /benchmark/start:
+    post:
+      tags: [capture]
+      summary: Start a benchmark run (lab)
+      security: [{sessionToken: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                scenario_id: {type: string, description: "One of B01..B18, see docs/ROADMAP.md / §7.1 of the source prompt."}
+                repetitions: {type: integer, minimum: 1, maximum: 10, default: 3}
+              required: [scenario_id]
+      responses:
+        '202':
+          description: Benchmark queued.
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /benchmark/{job_id}/abort:
+    post:
+      tags: [capture]
+      summary: Abort a benchmark run
+      security: [{sessionToken: []}]
+      parameters:
+        - name: job_id
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '200':
+          description: Benchmark aborted.
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+components:
+  securitySchemes:
+    sessionToken:
+      type: apiKey
+      in: header
+      name: X-Observatory-Token
+      description: Random per-session token, generated at startup, never logged and never put in a URL.
+  parameters:
+    SessionId:
+      name: id
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    FromNs:
+      name: from_ns
+      in: query
+      description: Monotonic nanoseconds (session clock domain), start of range.
+      schema: {type: integer, minimum: 0}
+    ToNs:
+      name: to_ns
+      in: query
+      description: Monotonic nanoseconds (session clock domain), end of range.
+      schema: {type: integer, minimum: 0}
+    Cursor:
+      name: cursor
+      in: query
+      description: Opaque pagination cursor returned by the previous page.
+      schema: {type: string}
+    Limit:
+      name: limit
+      in: query
+      description: Page size; server caps it (default 100, max 1000).
+      schema: {type: integer, minimum: 1, maximum: 1000, default: 100}
+  responses:
+    NotFound:
+      description: Session or resource not found.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    Unauthorized:
+      description: Missing or invalid session token.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    Forbidden:
+      description: Token valid but scope does not allow this mutation.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    BadRequest:
+      description: Invalid parameters.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+  schemas:
+    Error:
+      type: object
+      required: [code, message]
+      properties:
+        code: {type: string, example: "not_found"}
+        message: {type: string}
+        details: {type: object, additionalProperties: true}
+    MeasurementKind:
+      type: string
+      enum: [measured, estimated, sampled, not measured]
+    Capabilities:
+      type: object
+      properties:
+        collectors:
+          type: object
+          additionalProperties:
+            type: string
+            enum: [available, disabled, unsupported, not measured]
+        adapters:
+          type: object
+          additionalProperties:
+            type: string
+            enum: [supported, partial, unsupported, untested]
+        modes: {type: array, items: {type: string, enum: [off, passive, standard, investigation, deep-trace]}}
+    Session:
+      type: object
+      properties:
+        id: {type: string, format: uuid}
+        started_wall: {type: string, format: date-time}
+        process_id: {type: integer}
+        process_start_time: {type: string, format: date-time, description: "Process start time, recorded to guard against PID reuse."}
+        clock_offset_estimate_ns: {type: integer, nullable: true}
+        clock_offset_error_ns: {type: integer, nullable: true}
+        minecraft_version: {type: string, example: "1.20.1"}
+        forge_version: {type: string, example: "47.4.0"}
+        java_version: {type: string, example: "17.0.9"}
+        mode: {type: string, enum: [off, passive, standard, investigation, deep-trace]}
+        dropped_events: {type: integer, minimum: 0}
+        mod_count: {type: integer, minimum: 0}
+    SessionList:
+      type: object
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/Session'}}
+        next_cursor: {type: string, nullable: true}
+    Overview:
+      type: object
+      properties:
+        fps_avg: {type: number, nullable: true}
+        frame_p50_ms: {type: number, nullable: true}
+        frame_p95_ms: {type: number, nullable: true}
+        frame_p99_ms: {type: number, nullable: true}
+        mspt_p50: {type: number, nullable: true}
+        cpu_percent: {type: number, nullable: true}
+        heap_used_bytes: {type: integer, nullable: true}
+        rss_bytes: {type: integer, nullable: true}
+        vram_used_bytes: {type: integer, nullable: true}
+        dropped_events: {type: integer, minimum: 0}
+        measurement_kind: {$ref: '#/components/schemas/MeasurementKind'}
+        top_mods:
+          type: array
+          items: {$ref: '#/components/schemas/ModRank'}
+        findings_by_severity:
+          type: object
+          additionalProperties: {type: integer}
+    Frame:
+      type: object
+      properties:
+        frame_id: {type: integer}
+        ts_ns: {type: integer}
+        duration_ns: {type: integer}
+        cpu_ns: {type: integer, nullable: true}
+        gpu_ns: {type: integer, nullable: true}
+        tick_ids: {type: array, items: {type: integer}}
+        measurement_kind: {$ref: '#/components/schemas/MeasurementKind'}
+    FrameList:
+      type: object
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/Frame'}}
+        downsampled: {type: boolean, description: "True when the series was downsampled; min/max spikes are preserved."}
+        next_cursor: {type: string, nullable: true}
+    EventList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            description: "Event in expanded form, following schemas/event-v1.json."
+            additionalProperties: true
+        next_cursor: {type: string, nullable: true}
+    ThreadList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              thread_id: {type: integer}
+              thread_name: {type: string}
+              cpu_time_ns: {type: integer, nullable: true}
+              wall_time_ns: {type: integer, nullable: true}
+              state: {type: string, enum: [runnable, blocked, waiting, timed-waiting, terminated, unknown]}
+              pool: {type: string, nullable: true}
+              queue_depth: {type: integer, nullable: true}
+              measurement_kind: {$ref: '#/components/schemas/MeasurementKind'}
+    ModRank:
+      type: object
+      properties:
+        mod_id: {type: string, description: "Use 'unknown' / 'shared' / 'vanilla' / 'framework' for unattributed buckets; never fabricate a mod id."}
+        cpu_share_percent: {type: number, nullable: true}
+        allocations_bytes: {type: integer, nullable: true}
+        retained_bytes: {type: integer, nullable: true}
+        coverage_percent: {type: number, description: "Share of the metric that could be attributed at all."}
+        attribution_basis: {type: string}
+        measurement_kind: {$ref: '#/components/schemas/MeasurementKind'}
+    ModList:
+      type: object
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/ModRank'}}
+        next_cursor: {type: string, nullable: true}
+    MemorySummary:
+      type: object
+      properties:
+        heap_used_bytes: {type: integer, nullable: true}
+        heap_committed_bytes: {type: integer, nullable: true}
+        heap_max_bytes: {type: integer, nullable: true}
+        post_gc_live_bytes: {type: integer, nullable: true}
+        rss_bytes: {type: integer, nullable: true}
+        native_bytes: {type: integer, nullable: true}
+        allocation_rate_bytes_per_s: {type: number, nullable: true}
+        gc_count: {type: integer, minimum: 0}
+        gc_time_ms: {type: number, minimum: 0}
+        leak_suspects:
+          type: array
+          items:
+            type: object
+            properties:
+              category: {type: string}
+              description: {type: string}
+              confidence: {type: string, enum: [confirmed, probable, suspected, inconclusive]}
+        measurement_kind: {$ref: '#/components/schemas/MeasurementKind'}
+    WorldgenSummary:
+      type: object
+      properties:
+        chunks_generated_per_s: {type: number, nullable: true}
+        chunks_loaded_per_s: {type: number, nullable: true}
+        queue_depth: {type: integer, nullable: true}
+        active_workers: {type: integer, nullable: true}
+        duplicate_work_count: {type: integer, minimum: 0}
+        top_features:
+          type: array
+          items:
+            type: object
+            properties:
+              feature_id: {type: string}
+              count: {type: integer}
+              p95_ms: {type: number, nullable: true}
+        lod_backlog: {type: integer, nullable: true}
+        measurement_kind: {$ref: '#/components/schemas/MeasurementKind'}
+    Finding:
+      type: object
+      required: [finding_id, rule_id, rule_version, severity, status]
+      properties:
+        finding_id: {type: string, example: "DIAG-0042"}
+        rule_id: {type: string, example: "HEAP_RETENTION"}
+        rule_version: {type: string, example: "1.0.0"}
+        severity: {type: string, enum: [info, low, medium, high, critical]}
+        status: {type: string, enum: [confirmed, probable, suspected, inconclusive]}
+        confidence: {type: string, enum: [high, medium, low, unknown]}
+        scope: {type: string}
+        impacted_metrics: {type: array, items: {type: string}}
+        magnitude: {type: string, nullable: true}
+        evidence_refs: {type: array, items: {type: string}}
+        suspect_mods: {type: array, items: {type: string}}
+        attribution_basis: {type: string}
+        missing_evidence: {type: array, items: {type: string}}
+        competing_hypotheses: {type: array, items: {type: string}}
+        reproducible_scenario: {type: string, nullable: true}
+        suggested_investigation: {type: string}
+        validation_criteria: {type: string}
+    FindingList:
+      type: object
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/Finding'}}
+        next_cursor: {type: string, nullable: true}
+    IncidentList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              incident_id: {type: string}
+              kind: {type: string, enum: [crash, freeze, oom, deadlock, native-crash, exit-unknown]}
+              confidence: {type: string, enum: [high, medium, low, unknown]}
+              severity: {type: string, enum: [info, low, medium, high, critical]}
+              t_minus_timeline_url: {type: string}
+              bundle_path: {type: string, nullable: true}

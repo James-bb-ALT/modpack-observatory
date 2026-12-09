@@ -1,0 +1,7 @@
+// Root build file: shared repository declarations only.
+// Each subproject (core, forge) configures its own plugins and tasks.
+allprojects {
+    repositories {
+        mavenCentral()
+    }
+}

@@ -1,0 +1,39 @@
+{
+  "fixture_id": "T29",
+  "synthetic": true,
+  "runs": [
+    {
+      "step": 1,
+      "mods": [
+        "examplemod-b"
+      ],
+      "outcome": "INVALID",
+      "evidence": "launch failed: missing mandatory dependency examplelib \u2014 not a reproduction"
+    },
+    {
+      "step": 2,
+      "mods": [
+        "examplemod-a",
+        "examplemod-b",
+        "examplelib"
+      ],
+      "outcome": "FAIL",
+      "evidence": "oracle crash reproduced: exit -1, stack contains fixture:slow_tree"
+    },
+    {
+      "step": 3,
+      "mods": [
+        "examplemod-a",
+        "examplemod-c"
+      ],
+      "outcome": "PASS",
+      "evidence": "world loaded, no crash in 120 s"
+    }
+  ],
+  "minimal_failing_set": [
+    "examplelib",
+    "examplemod-a",
+    "examplemod-b"
+  ],
+  "note": "INVALID (missing dependency) is not a reproduction"
+}

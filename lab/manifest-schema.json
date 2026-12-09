@@ -1,0 +1,87 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Benchmark scenario manifest",
+  "type": "object",
+  "required": [
+    "scenario_id",
+    "seed",
+    "warmup_s",
+    "duration_s",
+    "repetitions",
+    "invariants",
+    "tolerances"
+  ],
+  "properties": {
+    "scenario_id": {
+      "type": "string",
+      "pattern": "^B[0-9]{2}$"
+    },
+    "seed": {
+      "type": "integer"
+    },
+    "warmup_s": {
+      "type": "number",
+      "minimum": 0
+    },
+    "duration_s": {
+      "type": "number",
+      "minimum": 0
+    },
+    "repetitions": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "route": {
+      "type": "string"
+    },
+    "tolerances": {
+      "type": "object",
+      "properties": {
+        "frametime_pct": {
+          "type": "number"
+        },
+        "mspt_pct": {
+          "type": "number"
+        },
+        "memory_pct": {
+          "type": "number"
+        },
+        "throughput_pct": {
+          "type": "number"
+        }
+      }
+    },
+    "invariants": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "kind"
+        ],
+        "properties": {
+          "kind": {
+            "enum": [
+              "no_crash_incident",
+              "no_uncaught_errors",
+              "max_frame_ms",
+              "max_tick_ms",
+              "network_rate_max",
+              "worldgen_complete",
+              "post_gc_slope_max",
+              "gc_overhead_max",
+              "native_growth_max",
+              "gl_orphans_max",
+              "lifecycle_release",
+              "incident_capture",
+              "incident_confidence",
+              "startup_compare"
+            ]
+          }
+        }
+      }
+    },
+    "requires_real_client": {
+      "type": "boolean"
+    }
+  }
+}

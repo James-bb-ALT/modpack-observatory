@@ -1,0 +1,36 @@
+{
+  "scenario_id": "B06",
+  "description": "Dense forest / procedural trees \u2014 generation and rendering, tree counts/borders",
+  "schema_version": 1,
+  "seed": 1337,
+  "warmup_s": 30,
+  "duration_s": 180,
+  "repetitions": 3,
+  "route": "forest-transect",
+  "time": "day",
+  "weather": "clear",
+  "difficulty": "peaceful",
+  "player_count": 1,
+  "render_distance": 12,
+  "simulation_distance": 12,
+  "vsync": false,
+  "fps_cap": null,
+  "tolerances": {
+    "frametime_pct": 5.0,
+    "mspt_pct": 5.0,
+    "memory_pct": 10.0,
+    "throughput_pct": 10.0
+  },
+  "invariants": [
+    {
+      "kind": "no_crash_incident"
+    },
+    {
+      "kind": "no_uncaught_errors"
+    },
+    {
+      "kind": "worldgen_complete"
+    }
+  ],
+  "requires_real_client": true
+}

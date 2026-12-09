@@ -1,0 +1,8 @@
+{
+  "fixture": "T36",
+  "synthetic": true,
+  "harness_exit": 0,
+  "harness_output": "PASS initialize handshake\n  PASS protocol negotiation fallback\n  PASS ping\n  PASS tools/list exactly 5 read-only tools\n  PASS no write-capable tool\n  PASS list_sessions finds incidents session\n  PASS list_findings returns 12 known findings\n  PASS findings carry synthetic flag\n  PASS severity filter (critical)\n  PASS session_summary events + findings count\n  PASS get_incident INC-2468\n  PASS compare_sessions identical pair: no regression detected\n  PASS unknown session returns JSON-RPC error\n  PASS traversal session id rejected\n  PASS absolute path session id rejected\n  PASS unknown (write-like) tool rejected\n  PASS unknown method rejected\n  PASS resources/list includes sessions + session + findings\n  PASS resources/read findings\n  PASS unknown resource rejected\n  PASS malformed JSON returns parse error\n  PASS server alive after malformed input\nMCP harness: 22/22 checks PASS",
+  "harness_stderr": "",
+  "verdict": "PASS"
+}

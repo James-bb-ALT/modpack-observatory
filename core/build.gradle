@@ -1,0 +1,55 @@
+plugins {
+    id 'java-library'
+}
+
+group = 'dev.observatory'
+version = '0.1.0'
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(17)
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release = 17
+}
+
+sourceSets {
+    main {
+        java { srcDirs = ['src/main/java'] }
+    }
+    test {
+        java { srcDirs = ['src/test/java'] }
+    }
+}
+
+// No external dependencies: pure Java 17 stdlib only.
+dependencies {
+}
+
+tasks.register('runCoreTests', JavaExec) {
+    group = 'verification'
+    description = 'Runs the JUnit-free CoreTests harness (main method).'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.observatory.core.CoreTests'
+}
+
+test {
+    // Tests are run via the CoreTests main class (no JUnit jar guaranteed);
+    // keep the standard test task wired to it so `./gradlew test` works too.
+    dependsOn runCoreTests
+    enabled = false
+}
+
+jar {
+    archiveBaseName = 'observatory-core'
+    manifest {
+        attributes(
+            'Implementation-Title': 'Modpack Observatory Core',
+            'Implementation-Version': project.version,
+            'Automatic-Module-Name': 'dev.observatory.core'
+        )
+    }
+}

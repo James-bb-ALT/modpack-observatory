@@ -1,0 +1,155 @@
+# CI for Modpack Observatory.
+#
+# Design: every job only runs what exists in the repo at that commit.
+# Nothing here invents a script, build file, or test suite. The ForgeGradle
+# job is experimental/manual (continue-on-error) until the Forge module,
+# Gradle Wrapper, and MDK are in place and green on purpose.
+# No external services are required for the fast checks.
+
+name: ci
+
+on:
+  push:
+    branches: [master, main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  validate-contracts:
+    name: Validate schemas and docs
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Validate event schema and examples
+        run: |
+          python3 - <<'PY'
+          import json, jsonschema
+          schema = json.load(open('schemas/event-v1.json'))
+          jsonschema.validators.validator_for(schema).check_schema(schema)
+          events = [json.loads(l) for l in open('schemas/example-session.jsonl') if l.strip()]
+          assert events, "example-session.jsonl must not be empty"
+          for e in events:
+              jsonschema.validate(e, schema)
+          print(f"event-v1.json valid; {len(events)} example event(s) validate")
+          PY
+      - name: Validate OpenAPI contract parses
+        run: python3 -c "import yaml; yaml.safe_load(open('schemas/openapi.yaml')); print('openapi.yaml parses OK')"
+      - name: Check required docs exist
+        run: |
+          for f in docs/AUDIT.md docs/REFERENCES.md docs/ARCHITECTURE.md docs/EVENT_SCHEMA.md \
+                   docs/ROADMAP.md docs/KNOWN_LIMITATIONS.md docs/USER_GUIDE.md docs/SECURITY.md \
+                   docs/COMPATIBILITY.md docs/THIRD_PARTY.md docs/TEST_PLAN.md \
+                   docs/TROUBLESHOOTING.md docs/RELEASE.md docs/CHANGELOG.md; do
+            test -f "$f" || { echo "MISSING: $f"; exit 1; }
+          done
+          echo "required docs present"
+
+  core-tests:
+    name: Core tests (only if scripts/test-core.sh exists)
+    runs-on: ubuntu-latest
+    # scripts/test-core.sh exists since M1 and runs the four harnesses
+    # (CoreTests, WorldgenTests, MemoryTests, M6Tests).
+    if: hashFiles('scripts/test-core.sh') != ''
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Run core tests
+        run: bash scripts/test-core.sh
+
+  watchdog-check:
+    name: Watchdog Python syntax check (only if Python files exist)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile-check watchdog / CLI Python
+        run: |
+          if find watchdog cli -name '*.py' -print -quit 2>/dev/null | grep -q .; then
+            python3 -m py_compile $(find watchdog cli -name '*.py')
+            echo "py_compile OK"
+          else
+            echo "no Python files in watchdog/ or cli/ yet — nothing to check"
+          fi
+
+  dashboard-check:
+    name: Dashboard JS syntax check (only if JS files exist)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: node --check dashboard JS
+        run: |
+          if find dashboard -name '*.js' -not -path '*/node_modules/*' -print -quit 2>/dev/null | grep -q .; then
+            for f in $(find dashboard -name '*.js' -not -path '*/node_modules/*'); do node --check "$f"; done
+            echo "node --check OK"
+          else
+            echo "no JS files in dashboard/ yet — nothing to check"
+          fi
+
+  release-smoke:
+    name: Release smoke (fast checks, M8)
+    runs-on: ubuntu-latest
+    # Runs scripts/release-smoke.sh, which only uses tools that exist in
+    # the repo (javac, python3, node, curl). Steps that cannot run here
+    # SKIP with a recorded reason instead of failing: forge-tests (the
+    # compile-check stubs are not in the repo) and the real-browser E2E
+    # item inside e2e-dom (reported BLOCKED by the harness). No secrets,
+    # no GPU, no Minecraft, no network beyond loopback.
+    if: hashFiles('scripts/release-smoke.sh') != ''
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Release smoke
+        run: bash scripts/release-smoke.sh
+
+  forge-build-experimental:
+    name: "Forge build [EXPERIMENTAL / MANUAL — continue-on-error]"
+    runs-on: ubuntu-latest
+    # Runs only when a Gradle Wrapper exists. Until the Forge module and MDK
+    # are in place, this job is skipped; once present it is allowed to fail
+    # (continue-on-error) and is labelled experimental so a red run here
+    # never blocks the fast checks.
+    if: hashFiles('gradlew') != ''
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Forge build (experimental)
+        run: |
+          echo "::warning::Forge build is experimental/manual until the MDK skeleton is green on purpose (M0/M1)."
+          ./gradlew build --info
+      - name: Upload build logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: forge-build-logs
+          path: |
+            build/
+            **/build/reports/
+          if-no-files-found: ignore

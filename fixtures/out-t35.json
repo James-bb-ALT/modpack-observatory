@@ -1,0 +1,24 @@
+{
+  "fixture": "T35",
+  "synthetic": true,
+  "minimal_failing_set": [
+    "examplelib",
+    "examplemod-c"
+  ],
+  "expected_minimal": [
+    "examplelib",
+    "examplemod-c"
+  ],
+  "converged": true,
+  "confirmed": true,
+  "tests_run": 13,
+  "invalid_skips": 6,
+  "deterministic": true,
+  "control_different_culprit_differs": true,
+  "control_minimal": [
+    "examplemod-d"
+  ],
+  "manifest": "/home/hatch/workspace/modpack-observatory/fixtures/out-t35-manifest.json",
+  "oracle": "/home/hatch/workspace/modpack-observatory/fixtures/out-t35-oracle.json",
+  "verdict": "PASS"
+}

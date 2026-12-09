@@ -1,0 +1,10 @@
+{
+  "fixture": "T33",
+  "synthetic": true,
+  "run1_overall": "PASS",
+  "run2_overall": "PASS",
+  "identical_artefacts": true,
+  "seed_recorded": true,
+  "control_different_seed_passes": true,
+  "verdict": "PASS"
+}

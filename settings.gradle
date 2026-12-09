@@ -1,0 +1,17 @@
+// Root project: Modpack Observatory (multi-project Gradle build).
+// Owned by the forge agent only because no settings.gradle existed yet
+// (checked 2026-12-09: core/ has no build file, no settings file).
+// The core agent owns core/build.gradle; this file only lists subprojects.
+// If the core agent replaces this file with their own, keep both
+// `include 'core'` and `include 'forge'` lines.
+pluginManagement {
+    repositories {
+        gradlePluginPortal()
+        maven { url = 'https://maven.minecraftforge.net' }
+        mavenCentral()
+    }
+}
+
+rootProject.name = 'modpack-observatory'
+include 'core'
+include 'forge'

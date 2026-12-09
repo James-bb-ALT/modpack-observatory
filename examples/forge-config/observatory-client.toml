@@ -1,0 +1,100 @@
+# Modpack Observatory — example CLIENT config.
+# Copy to <gameDir>/config/observatory-client.toml to use it.
+# Safe defaults: PASSIVE mode (frame/tick counters, GC, memory, heartbeat,
+# compact black-box). No auto-fix, no other mod's config is touched.
+# See forge/README.md for every option.
+
+[general]
+	# Observation mode: OFF, PASSIVE, STANDARD, INVESTIGATION.
+	mode = "PASSIVE"
+	# Frames slower than this (ms) are recorded as incidents.
+	slowFrameThresholdMs = 50
+	# Ticks slower than this (ms) are recorded as incidents.
+	slowTickThresholdMs = 50
+	# Frame budget in ms used for HUD budget lines (16 = 60 FPS, 8 = 120 FPS).
+	frameBudgetMs = 16
+	# Maximum on-disk size of one recorded session (MiB).
+	maxSessionMb = 512
+	# Record per-second frame aggregates and slow-frame incidents.
+	recordFrames = true
+	# Seconds of compact black-box history kept in memory.
+	blackBoxSeconds = 120
+	# --- M4: worldgen / tickets / entities / LOD (safe defaults, Passive-compatible) ---
+	# Max chunks tracked for worldgen lifecycle/retention (oldest evicted past this, counted).
+	worldgenMaxTrackedChunks = 8192
+	# Cap on per-chunk worldgen events emitted per second in deep trace (0 disables them).
+	worldgenMaxEventsPerSecond = 100
+	# Emit per-chunk worldgen lifecycle events (STANDARD mode or above only; off in Passive).
+	worldgenDeepTrace = false
+	# Seconds a chunk may stay loaded before it is listed as a retention suspect (suspect only).
+	ticketGracePeriodSeconds = 600
+	# Worldgen completeness policy: STRICT, LOD_APPROXIMATION, LENIENT.
+	completenessPolicy = "STRICT"
+	# Probe LOD/custom-generator adapters at setup (adapters never call unverified APIs).
+	lodAdaptersEnabled = true
+	# Comma-separated mod ids of LOD adapters to skip. Empty = none disabled.
+	lodDisabledAdapters = ""
+	# Heatmap tile size in chunks (one tile = N x N chunks).
+	heatmapTileSizeChunks = 32
+	# Record chunk coordinates of joined entities (exact block positions are never recorded).
+	exportEntityPositions = false
+	# --- M5: memory lifecycle / heap dumps (safe defaults, dumps OFF) ---
+	# Seconds an unloaded level/chunk/entity may stay reachable before it is a retention SUSPECT.
+	lifecycleGracePeriodSeconds = 300
+	# GC cycles that must pass after an unload before a still-reachable object becomes a suspect.
+	lifecycleGcThreshold = 3
+	# Allow manual heap dumps via /observatory memory dump (operator only). WARNING: raw .hprof is not reliably anonymisable.
+	heapDumpOptIn = false
+	# Maximum heap-dump size in MiB (quota).
+	heapDumpMaxMb = 2048
+	# Minimum seconds between heap dumps.
+	heapDumpCooldownSeconds = 3600
+	# --- M6: startup / network / I/O / EventBus / mixins / incidents (safe defaults, Passive-compatible) ---
+	# Record startup phase timings (own mod bus + Forge bus). Phases before the mod's entrypoint stay unobserved.
+	startupTrackingEnabled = true
+	# Count custom-payload packets (counts + bytes only, never payload content).
+	networkTrackingEnabled = true
+	# Packet sampling: 1 = count every packet; N = count every Nth packet (labelled sampled).
+	networkSamplingRate = 1
+	# Comma-separated channel ResourceLocations to track. Empty = all. NOTE: currently has no effect — Forge's NetworkEvent exposes no channel, so all traffic is attributed to "unknown".
+	networkChannelAllowlist = ""
+	# Count chunk/level I/O events (counts + dispatch time only; disk latency and bytes are not measured).
+	ioTrackingEnabled = true
+	# Enable log-spam fingerprinting on lines fed explicitly to the tracker (no live Log4j hook — analysis runs on exported logs via the CLI).
+	ioLogSpamEnabled = false
+	# Profile Observatory's own EventBus handlers (self-reported timings only).
+	eventbusProfileEnabled = true
+	# Event types to profile, comma-separated. Empty = all self-reported handlers.
+	eventbusProfileAllowlist = ""
+	# Maximum seconds a profiling window runs after a recording starts (0 = unlimited for the session).
+	eventbusProfileMaxSeconds = 0
+	# Build the mixin/transformer index at setup (config declarations only; no Mixin classes are loaded).
+	mixinIndexEnabled = true
+	# Heartbeat stall in ms that counts as a freeze while playing (stalls in menu/loading/paused are expected, never incidents).
+	incidentFreezeThresholdMs = 5000
+	# Seconds of frame/tick history kept in the incident ring (bounded bytes).
+	incidentRingSeconds = 120
+	# Minimum seconds between incident thread dumps.
+	incidentDumpCooldownSeconds = 300
+	# Maximum incident thread dumps per rolling hour.
+	incidentDumpMaxPerHour = 6
+
+[client]
+	# Show the in-game Observatory HUD (F9 toggles, F8 marks an event).
+	hudEnabled = true
+	# HUD refresh rate in Hz (2-5 recommended).
+	hudUpdateHz = 4
+
+	# --- M5: GPU / GL / render adapters (client only) ---
+	# Enable the GL resource ledger (counts + estimated bytes + orphan suspects).
+	glLedgerEnabled = true
+	# Enable OpenGL timer queries for GPU level-render time (needs OpenGL 3.3).
+	timerQueriesEnabled = true
+	# Timer-query pool size (frames in flight).
+	timerQueryPoolSize = 8
+	# Push KHR_debug labels around timed render spans (RenderDoc/Nsight). Off by default.
+	glDebugLabelsEnabled = false
+	# Probe render adapters (Embeddium, Oculus) at setup.
+	renderAdaptersEnabled = true
+	# Comma-separated mod ids of render adapters to skip. Empty = none disabled.
+	renderDisabledAdapters = ""

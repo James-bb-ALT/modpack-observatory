@@ -1,0 +1,34 @@
+{
+  "scenario_id": "B09",
+  "description": "Shader/PBR off vs on \u2014 GPU/CPU phases, resource use, visual checks",
+  "schema_version": 1,
+  "seed": 1337,
+  "warmup_s": 30,
+  "duration_s": 120,
+  "repetitions": 3,
+  "route": "fixed-camera",
+  "time": "day",
+  "weather": "clear",
+  "difficulty": "peaceful",
+  "player_count": 1,
+  "render_distance": 12,
+  "simulation_distance": 12,
+  "vsync": false,
+  "fps_cap": null,
+  "tolerances": {
+    "frametime_pct": 5.0,
+    "mspt_pct": 5.0,
+    "memory_pct": 10.0,
+    "throughput_pct": 10.0
+  },
+  "invariants": [
+    {
+      "kind": "no_crash_incident"
+    },
+    {
+      "kind": "no_uncaught_errors"
+    }
+  ],
+  "requires_real_client": true,
+  "note": "GPU metrics are 'not measured' in headless runs; compare only on a real client with GPU timer queries"
+}

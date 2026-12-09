@@ -1,0 +1,33 @@
+{
+  "scenario_id": "B01",
+  "description": "Cold/warm boot to menu",
+  "schema_version": 1,
+  "seed": 1337,
+  "warmup_s": 0,
+  "duration_s": 0,
+  "repetitions": 3,
+  "route": "none",
+  "time": "day",
+  "weather": "clear",
+  "difficulty": "peaceful",
+  "player_count": 1,
+  "render_distance": 12,
+  "simulation_distance": 12,
+  "vsync": false,
+  "fps_cap": null,
+  "tolerances": {
+    "frametime_pct": 5.0,
+    "mspt_pct": 5.0,
+    "memory_pct": 10.0,
+    "throughput_pct": 10.0
+  },
+  "invariants": [
+    {
+      "kind": "no_crash_incident"
+    },
+    {
+      "kind": "no_uncaught_errors"
+    }
+  ],
+  "requires_real_client": true
+}

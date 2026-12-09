@@ -1,0 +1,442 @@
+{
+  "command": "benchmark run",
+  "scenario_id": "B03",
+  "scenario": "Idle camera, no shader \u2014 baseline FPS/MSPT/CPU/RAM",
+  "seed": 1337,
+  "warmup_s": 30,
+  "duration_s": 120,
+  "repetitions": 3,
+  "tolerances_pct": {
+    "frametime_pct": 5.0,
+    "mspt_pct": 5.0,
+    "memory_pct": 10.0,
+    "throughput_pct": 10.0
+  },
+  "baseline": {
+    "session_id": "t29-run2-base",
+    "synthetic": true,
+    "frame_median_ms": 15.985,
+    "frame_p95_ms": 18.538,
+    "frame_p99_ms": 19.527,
+    "frame_max_ms": 20.511,
+    "frame_count": 1800,
+    "frame_range_ms": [
+      10.28,
+      20.51
+    ],
+    "tick_median_ms": 11.957,
+    "tick_p99_ms": 16.817,
+    "tick_over_50ms": 0,
+    "heap_last_mb": 2515.7,
+    "heap_max_mb": 2515.7,
+    "post_gc_slope_mb_per_min": null,
+    "post_gc_samples": 0,
+    "gc_overhead_pct": null,
+    "native_growth_pct": null,
+    "rss_growth_pct": null,
+    "alloc_rate_max_mb_s": 49.4,
+    "leak_suspects": 0,
+    "lifecycle_events": 0,
+    "gl_orphan_count": null,
+    "gl_live_estimated_bytes": null,
+    "gpu_p95_ms": null,
+    "gpu_coverage": 0.0,
+    "chunks_per_s": null,
+    "chunks_distinct": 0,
+    "worldgen": {
+      "measurement_kind": "not measured",
+      "events": 0,
+      "chunks": {
+        "distinct": 0,
+        "chunks_per_s": null,
+        "span_s": 30.0,
+        "measurement_kind": "not measured"
+      },
+      "stages": {},
+      "features": [],
+      "structures": [],
+      "queue": {
+        "samples": 0,
+        "max_depth": null,
+        "last_depth": null,
+        "wait_p95_ms": null,
+        "measurement_kind": "not measured"
+      },
+      "tickets": {
+        "total": 0,
+        "active": 0,
+        "suspects": [],
+        "measurement_kind": "not measured"
+      },
+      "duplicates": [],
+      "lod": {}
+    },
+    "memory": {
+      "measurement_kind": "measured",
+      "samples": 30,
+      "span_s": 30.0,
+      "heap": {
+        "min_mb": 1812.9,
+        "max_mb": 2515.7,
+        "last_mb": 2515.7,
+        "measurement_kind": "measured"
+      },
+      "post_gc": {
+        "samples": 0,
+        "fit_samples": 0,
+        "first_mb": null,
+        "last_mb": null,
+        "slope_mb_per_min": null,
+        "measurement_kind": "not measured",
+        "note": "slope uses comparable post-GC samples only, warmup (first max(20 s, 25% of span)) excluded; raw heap growth (warmup) is not a leak signal"
+      },
+      "alloc_rate_mb_s_max": 49.4,
+      "gc": {
+        "events": 0,
+        "total_pause_ms": 0,
+        "overhead_pct": null,
+        "measurement_kind": "not measured"
+      },
+      "rss": {
+        "first_mb": null,
+        "last_mb": null,
+        "growth_pct": null,
+        "measurement_kind": "not measured"
+      },
+      "native": {
+        "first_mb": null,
+        "last_mb": null,
+        "growth_pct": null,
+        "measurement_kind": "not measured"
+      },
+      "vram": {
+        "last_mb": null,
+        "max_mb": null,
+        "measurement_kind": "not measured"
+      },
+      "direct_mb_last": null,
+      "histograms": {},
+      "retained_imported": {
+        "rows": 0,
+        "measurement_kind": "not measured",
+        "note": "retained size only from MAT/Jifa import; never computed from object counts"
+      },
+      "leak_suspects": [],
+      "lifecycle": []
+    },
+    "gpu": {
+      "measurement_kind": "not measured",
+      "queries": {
+        "count": 0,
+        "available": 0,
+        "coverage": 0.0,
+        "frames": 1800,
+        "backlog_max": null,
+        "p50_ms": null,
+        "p95_ms": null,
+        "p99_ms": null,
+        "max_ms": null,
+        "measurement_kind": "not measured",
+        "note": "timer-query results are delayed, non-blocking; coverage is available results / frames"
+      },
+      "passes": {},
+      "render_phases": {},
+      "ledger": {
+        "resources": 0,
+        "live": 0,
+        "live_estimated_bytes": 0,
+        "peak_estimated_bytes": 0,
+        "orphans": [],
+        "orphan_count": 0,
+        "rows": [],
+        "measurement_kind": "not measured",
+        "note": "estimated bytes (mipmaps/format/compression accounted by the collector) \u2014 not VRAM per mod"
+      },
+      "hardware": {
+        "samples": 0,
+        "last": null,
+        "measurement_kind": "not measured"
+      },
+      "renderer": null,
+      "shader_pack": null
+    },
+    "measurement": {
+      "gpu": "not measured \u2014 headless session, no GPU events",
+      "frames": "measured",
+      "ticks": "measured",
+      "memory": "measured",
+      "worldgen": "not measured"
+    }
+  },
+  "candidate": {
+    "session_id": "t29-run2-cand",
+    "synthetic": true,
+    "frame_median_ms": 15.985,
+    "frame_p95_ms": 18.538,
+    "frame_p99_ms": 19.527,
+    "frame_max_ms": 20.511,
+    "frame_count": 1800,
+    "frame_range_ms": [
+      10.28,
+      20.51
+    ],
+    "tick_median_ms": 11.957,
+    "tick_p99_ms": 16.817,
+    "tick_over_50ms": 0,
+    "heap_last_mb": 2515.7,
+    "heap_max_mb": 2515.7,
+    "post_gc_slope_mb_per_min": null,
+    "post_gc_samples": 0,
+    "gc_overhead_pct": null,
+    "native_growth_pct": null,
+    "rss_growth_pct": null,
+    "alloc_rate_max_mb_s": 49.4,
+    "leak_suspects": 0,
+    "lifecycle_events": 0,
+    "gl_orphan_count": null,
+    "gl_live_estimated_bytes": null,
+    "gpu_p95_ms": null,
+    "gpu_coverage": 0.0,
+    "chunks_per_s": null,
+    "chunks_distinct": 0,
+    "worldgen": {
+      "measurement_kind": "not measured",
+      "events": 0,
+      "chunks": {
+        "distinct": 0,
+        "chunks_per_s": null,
+        "span_s": 30.0,
+        "measurement_kind": "not measured"
+      },
+      "stages": {},
+      "features": [],
+      "structures": [],
+      "queue": {
+        "samples": 0,
+        "max_depth": null,
+        "last_depth": null,
+        "wait_p95_ms": null,
+        "measurement_kind": "not measured"
+      },
+      "tickets": {
+        "total": 0,
+        "active": 0,
+        "suspects": [],
+        "measurement_kind": "not measured"
+      },
+      "duplicates": [],
+      "lod": {}
+    },
+    "memory": {
+      "measurement_kind": "measured",
+      "samples": 30,
+      "span_s": 30.0,
+      "heap": {
+        "min_mb": 1812.9,
+        "max_mb": 2515.7,
+        "last_mb": 2515.7,
+        "measurement_kind": "measured"
+      },
+      "post_gc": {
+        "samples": 0,
+        "fit_samples": 0,
+        "first_mb": null,
+        "last_mb": null,
+        "slope_mb_per_min": null,
+        "measurement_kind": "not measured",
+        "note": "slope uses comparable post-GC samples only, warmup (first max(20 s, 25% of span)) excluded; raw heap growth (warmup) is not a leak signal"
+      },
+      "alloc_rate_mb_s_max": 49.4,
+      "gc": {
+        "events": 0,
+        "total_pause_ms": 0,
+        "overhead_pct": null,
+        "measurement_kind": "not measured"
+      },
+      "rss": {
+        "first_mb": null,
+        "last_mb": null,
+        "growth_pct": null,
+        "measurement_kind": "not measured"
+      },
+      "native": {
+        "first_mb": null,
+        "last_mb": null,
+        "growth_pct": null,
+        "measurement_kind": "not measured"
+      },
+      "vram": {
+        "last_mb": null,
+        "max_mb": null,
+        "measurement_kind": "not measured"
+      },
+      "direct_mb_last": null,
+      "histograms": {},
+      "retained_imported": {
+        "rows": 0,
+        "measurement_kind": "not measured",
+        "note": "retained size only from MAT/Jifa import; never computed from object counts"
+      },
+      "leak_suspects": [],
+      "lifecycle": []
+    },
+    "gpu": {
+      "measurement_kind": "not measured",
+      "queries": {
+        "count": 0,
+        "available": 0,
+        "coverage": 0.0,
+        "frames": 1800,
+        "backlog_max": null,
+        "p50_ms": null,
+        "p95_ms": null,
+        "p99_ms": null,
+        "max_ms": null,
+        "measurement_kind": "not measured",
+        "note": "timer-query results are delayed, non-blocking; coverage is available results / frames"
+      },
+      "passes": {},
+      "render_phases": {},
+      "ledger": {
+        "resources": 0,
+        "live": 0,
+        "live_estimated_bytes": 0,
+        "peak_estimated_bytes": 0,
+        "orphans": [],
+        "orphan_count": 0,
+        "rows": [],
+        "measurement_kind": "not measured",
+        "note": "estimated bytes (mipmaps/format/compression accounted by the collector) \u2014 not VRAM per mod"
+      },
+      "hardware": {
+        "samples": 0,
+        "last": null,
+        "measurement_kind": "not measured"
+      },
+      "renderer": null,
+      "shader_pack": null
+    },
+    "measurement": {
+      "gpu": "not measured \u2014 headless session, no GPU events",
+      "frames": "measured",
+      "ticks": "measured",
+      "memory": "measured",
+      "worldgen": "not measured"
+    }
+  },
+  "gates": [
+    {
+      "metric": "frame_median_ms",
+      "baseline": 15.985,
+      "candidate": 15.985,
+      "change_pct": 0.0,
+      "tolerance_pct": 5.0,
+      "passed": true,
+      "measurement_kind": "measured"
+    },
+    {
+      "metric": "frame_p99_ms",
+      "baseline": 19.527,
+      "candidate": 19.527,
+      "change_pct": 0.0,
+      "tolerance_pct": 5.0,
+      "passed": true,
+      "measurement_kind": "measured"
+    },
+    {
+      "metric": "tick_median_ms",
+      "baseline": 11.957,
+      "candidate": 11.957,
+      "change_pct": 0.0,
+      "tolerance_pct": 5.0,
+      "passed": true,
+      "measurement_kind": "measured"
+    },
+    {
+      "metric": "heap_max_mb",
+      "baseline": 2515.7,
+      "candidate": 2515.7,
+      "change_pct": 0.0,
+      "tolerance_pct": 10.0,
+      "passed": true,
+      "measurement_kind": "measured"
+    },
+    {
+      "metric": "chunks_per_s",
+      "baseline": null,
+      "candidate": null,
+      "change_pct": null,
+      "tolerance_pct": 10.0,
+      "passed": null,
+      "direction": "higher_is_better",
+      "measurement_kind": "not measured"
+    },
+    {
+      "metric": "post_gc_slope_mb_per_min",
+      "baseline": null,
+      "candidate": null,
+      "change_pct": null,
+      "tolerance_pct": null,
+      "limit": 5.0,
+      "passed": null,
+      "direction": "lower_is_better",
+      "measurement_kind": "not measured"
+    },
+    {
+      "metric": "gc_overhead_pct",
+      "baseline": null,
+      "candidate": null,
+      "change_pct": null,
+      "tolerance_pct": null,
+      "limit": 5.0,
+      "passed": null,
+      "direction": "lower_is_better",
+      "measurement_kind": "not measured"
+    },
+    {
+      "metric": "native_growth_pct",
+      "baseline": null,
+      "candidate": null,
+      "change_pct": null,
+      "tolerance_pct": null,
+      "limit": 10.0,
+      "passed": null,
+      "direction": "lower_is_better",
+      "measurement_kind": "not measured"
+    },
+    {
+      "metric": "gl_orphan_count",
+      "baseline": null,
+      "candidate": null,
+      "change_pct": null,
+      "tolerance_pct": null,
+      "limit": 0,
+      "passed": null,
+      "direction": "lower_is_better",
+      "measurement_kind": "not measured"
+    }
+  ],
+  "invariants": [
+    {
+      "invariant": "no_crash_incident",
+      "passed": true,
+      "detail": "0 crash incidents"
+    },
+    {
+      "invariant": "no_uncaught_errors",
+      "passed": true,
+      "detail": "0 ERROR log events"
+    },
+    {
+      "invariant": "max_frame_ms",
+      "passed": true,
+      "detail": "max frame 20.510542 ms vs limit 250 ms",
+      "measurement_kind": "measured"
+    }
+  ],
+  "overall": "PASS",
+  "honesty": {
+    "gpu": "not measured in headless session runs \u2014 GPU/FPS claims require a real client on real hardware",
+    "sample_count": "1 session per side in this run; repetitions in the manifest refer to in-game runs"
+  }
+}

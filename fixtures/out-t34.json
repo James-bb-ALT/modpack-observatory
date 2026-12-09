@@ -1,0 +1,11 @@
+{
+  "fixture": "T34",
+  "synthetic": true,
+  "frame_median_change_pct": 25.0,
+  "frame_gate_passed": false,
+  "overall": "FAIL",
+  "regression_detected": true,
+  "control_identical_pair_passes": true,
+  "artefact": "/home/hatch/workspace/modpack-observatory/fixtures/out-t34-report.json",
+  "verdict": "PASS"
+}

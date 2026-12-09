@@ -1,0 +1,80 @@
+{
+  "plan_kind": "bisect-ddmin",
+  "read_only": true,
+  "protected_set": [
+    "forge",
+    "minecraft",
+    "observatory"
+  ],
+  "protected_present": [
+    "forge",
+    "minecraft",
+    "observatory"
+  ],
+  "candidates": [
+    "examplemod-a",
+    "examplemod-b",
+    "examplemod-c"
+  ],
+  "candidate_count": 3,
+  "dependency_closure_of_candidates": [
+    "examplemod-a",
+    "examplemod-b",
+    "examplemod-c",
+    "forge",
+    "minecraft"
+  ],
+  "missing_metadata": [],
+  "missing_dependencies": [
+    {
+      "mod": "examplemod-b",
+      "missing_dependency": "examplelib"
+    }
+  ],
+  "dependency_cycles": [],
+  "warnings": [
+    "missing mandatory dependencies \u2014 launches missing them are INVALID, not FAIL"
+  ],
+  "oracle": "crash on world load with exit code -1 and stack containing fixture:slow_tree",
+  "steps": [
+    {
+      "step": 1,
+      "kind": "subset",
+      "mods": [
+        "examplemod-a",
+        "examplemod-b"
+      ],
+      "complement": [
+        "examplemod-c"
+      ],
+      "note": "if FAIL, culprit is inside this subset; if PASS, culprit is in the complement"
+    },
+    {
+      "step": 2,
+      "kind": "subset",
+      "mods": [
+        "examplemod-c"
+      ],
+      "complement": [
+        "examplemod-a",
+        "examplemod-b"
+      ],
+      "note": "if FAIL, culprit is inside this subset; if PASS, culprit is in the complement"
+    },
+    {
+      "step": 3,
+      "kind": "full-candidate-set",
+      "mods": [
+        "examplemod-a",
+        "examplemod-b",
+        "examplemod-c"
+      ],
+      "note": "control: full candidate set must reproduce the failure, otherwise the oracle/scenario is wrong"
+    }
+  ],
+  "notes": [
+    "Operate on a cloned isolated instance; never mutate originals.",
+    "INVALID (missing dependency) is not a reproduction.",
+    "Binary search assumes a monotonic single culprit; use interaction/pair tests when ddmin stalls."
+  ]
+}

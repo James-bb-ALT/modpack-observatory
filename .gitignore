@@ -1,0 +1,26 @@
+# Build outputs / caches
+.gradle/
+build/
+core/build/
+forge/build/
+dist/
+*.class
+# Python
+__pycache__/
+*.pyc
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+*.iml
+# Local runtime data (never commit sessions, dumps, logs)
+sessions/
+diagnostics/
+*.hprof
+*.jfr
+*.log
+# Gradle wrapper jar is intentionally committed (pinned, verified)
+!gradle/wrapper/gradle-wrapper.jar
+
+# Large generated benchmark sessions (regenerate with fixtures/T37_soak_session.py)
+examples/benchmarks/*.jsonl

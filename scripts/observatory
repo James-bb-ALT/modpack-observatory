@@ -1,0 +1,5 @@
+#!/usr/bin/env sh
+# CLI wrapper: ./scripts/observatory <subcommand> ...
+set -eu
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+exec python3 "$ROOT/cli/observatory.py" "$@"

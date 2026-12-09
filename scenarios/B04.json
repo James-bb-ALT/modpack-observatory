@@ -1,0 +1,37 @@
+{
+  "scenario_id": "B04",
+  "description": "Walk/fly existing chunks \u2014 frame tails, load/rebuild/IO, no unintended generation",
+  "schema_version": 1,
+  "seed": 1337,
+  "warmup_s": 30,
+  "duration_s": 180,
+  "repetitions": 3,
+  "route": "existing-chunks-loop",
+  "time": "day",
+  "weather": "clear",
+  "difficulty": "peaceful",
+  "player_count": 1,
+  "render_distance": 12,
+  "simulation_distance": 12,
+  "vsync": false,
+  "fps_cap": null,
+  "tolerances": {
+    "frametime_pct": 5.0,
+    "mspt_pct": 5.0,
+    "memory_pct": 10.0,
+    "throughput_pct": 10.0
+  },
+  "invariants": [
+    {
+      "kind": "no_crash_incident"
+    },
+    {
+      "kind": "no_uncaught_errors"
+    },
+    {
+      "kind": "max_frame_ms",
+      "limit_ms": 250
+    }
+  ],
+  "requires_real_client": true
+}

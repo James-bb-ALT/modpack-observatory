@@ -1,0 +1,52 @@
+{
+  "fixture_id": "T32",
+  "synthetic": true,
+  "checks": [
+    {
+      "check": "export zip members are safe relative paths",
+      "passed": true,
+      "detail": "members=['manifest.json', 'findings.json', 'timeline.json', 'logs.json', 'session.jsonl', 'summary.md']"
+    },
+    {
+      "check": "POST /v1/mark without token -> 401",
+      "passed": true,
+      "detail": "got 401"
+    },
+    {
+      "check": "401 body leaks no session data",
+      "passed": true,
+      "detail": "{\"error\": \"unauthorized\", \"detail\": \"POST endpoints require the session token in the X-Observatory-Token header\"}"
+    },
+    {
+      "check": "POST /v1/mark with token -> 200",
+      "passed": true,
+      "detail": "got 200"
+    },
+    {
+      "check": "path traversal /v1/sessions/../secret -> 404",
+      "passed": true,
+      "detail": "got 404"
+    },
+    {
+      "check": "foreign Origin gets no ACAO header",
+      "passed": true,
+      "detail": "None"
+    },
+    {
+      "check": "loopback Origin gets ACAO header",
+      "passed": true,
+      "detail": "http://127.0.0.1:8971"
+    },
+    {
+      "check": "unknown session -> 404",
+      "passed": true,
+      "detail": "got 404"
+    },
+    {
+      "check": "authorized local workflow: GET /v1/sessions -> 200",
+      "passed": true,
+      "detail": "got 200"
+    }
+  ],
+  "overall": "PASS"
+}

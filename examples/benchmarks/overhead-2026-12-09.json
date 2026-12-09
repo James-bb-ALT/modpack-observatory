@@ -1,0 +1,107 @@
+{
+  "scope": "minimal-environment component overhead (NOT in-game overhead)",
+  "machine": {
+    "cpus": 4,
+    "mem_total_mb": 7997,
+    "os": "linux",
+    "python": "3.12.3",
+    "java": "openjdk version \"17.0.21.1\" 2026-11-17 LTS"
+  },
+  "date": "2026-12-09",
+  "core_test_suite_s": {
+    "n": 5,
+    "mean": 29.326,
+    "p95": 37.922,
+    "min": 18.724,
+    "max": 37.922,
+    "ci95_half": 8.853
+  },
+  "aggregation_spans_per_s": {
+    "n": 5,
+    "mean": 4751155.4,
+    "p95": 9064492,
+    "min": 674116,
+    "max": 9064492,
+    "ci95_half": 4764078.547
+  },
+  "cli_report": {
+    "incidents_2471": {
+      "events": 2471,
+      "wall_s": {
+        "n": 5,
+        "mean": 0.616,
+        "p95": 0.806,
+        "min": 0.512,
+        "max": 0.806,
+        "ci95_half": 0.139
+      },
+      "peak_rss_mb": {
+        "n": 5,
+        "mean": 32.432,
+        "p95": 32.535,
+        "min": 32.32,
+        "max": 32.535,
+        "ci95_half": 0.103
+      },
+      "dropped_events": 0
+    },
+    "soak_60min_295323": {
+      "events": 295323,
+      "wall_s": {
+        "n": 5,
+        "mean": 21.617,
+        "p95": 35.009,
+        "min": 11.158,
+        "max": 35.009,
+        "ci95_half": 12.827
+      },
+      "peak_rss_mb": {
+        "n": 5,
+        "mean": 598.873,
+        "p95": 598.977,
+        "min": 598.73,
+        "max": 598.977,
+        "ci95_half": 0.122
+      },
+      "dropped_events": 0
+    }
+  },
+  "api_latency_ms": {
+    "overview": {
+      "n": 50,
+      "mean": 107.373,
+      "p95": 188.89,
+      "min": 40.848,
+      "max": 206.64,
+      "ci95_half": 15.879,
+      "unit": "ms"
+    },
+    "findings": {
+      "n": 50,
+      "mean": 132.023,
+      "p95": 226.185,
+      "min": 55.124,
+      "max": 389.036,
+      "ci95_half": 25.971,
+      "unit": "ms"
+    }
+  },
+  "watchdog_60s": {
+    "rss_mb_mean": 16.4,
+    "rss_mb_max": 17.8,
+    "samples": 12,
+    "cpu_ticks_total": 8,
+    "sleep_baseline_rss_mb": 1.984375,
+    "alive_at_end": true,
+    "dropped_events": 0
+  },
+  "dashboard_static_ms": {
+    "n": 20,
+    "mean": 1.191,
+    "p95": 1.393,
+    "min": 0.766,
+    "max": 5.712,
+    "ci95_half": 0.669,
+    "unit": "ms"
+  }
+}

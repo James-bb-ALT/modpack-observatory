@@ -1,0 +1,31 @@
+# This file is used by Forge to load the mod. See the Forge docs for the
+# full format: https://docs.minecraftforge.net/en/1.20.1/concepts/mods/
+#
+# NOTE: observatory ships ZERO mixins (see forge/README.md, "No mixins").
+# Frame/tick data comes from Forge events (ClientTickEvent,
+# ServerTickEvent, RenderLevelStageEvent) — no bytecode transformation.
+
+modLoader = "javafml"
+loaderVersion = "[47,)"
+license = "MIT"
+
+[[mods]]
+modId = "observatory"
+version = "${file.jarVersion}"
+displayName = "Modpack Observatory"
+description = "Observability, profiling and diagnostics for modpacks: frame/tick counters, CPU/heap/GC metrics, mod attribution and a session flight recorder. Observational only — no auto-fix, no config changes to other mods, no network."
+authors = "Modpack Observatory contributors"
+
+[[dependencies.observatory]]
+modId = "forge"
+type = "required"
+versionRange = "[47,)"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.observatory]]
+modId = "minecraft"
+type = "required"
+versionRange = "[1.20.1]"
+ordering = "NONE"
+side = "BOTH"

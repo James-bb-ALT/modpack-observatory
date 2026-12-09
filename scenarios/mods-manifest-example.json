@@ -1,0 +1,72 @@
+{
+  "manifest_kind": "mods-manifest-example",
+  "synthetic": true,
+  "oracle": "crash on world load with exit code -1 and stack containing fixture:slow_tree",
+  "mods": [
+    {
+      "id": "minecraft",
+      "version": "1.20.1"
+    },
+    {
+      "id": "forge",
+      "version": "47.4.0",
+      "dependencies": [
+        {
+          "id": "minecraft"
+        }
+      ]
+    },
+    {
+      "id": "observatory",
+      "version": "0.1.0",
+      "dependencies": [
+        {
+          "id": "forge"
+        }
+      ]
+    },
+    {
+      "id": "examplemod-a",
+      "version": "1.0.0",
+      "dependencies": [
+        {
+          "id": "forge"
+        },
+        {
+          "id": "examplelib",
+          "mandatory": false
+        }
+      ]
+    },
+    {
+      "id": "examplemod-b",
+      "version": "2.1.0",
+      "dependencies": [
+        {
+          "id": "forge"
+        },
+        {
+          "id": "examplemod-a"
+        }
+      ]
+    },
+    {
+      "id": "examplelib",
+      "version": "0.9.0",
+      "dependencies": [
+        {
+          "id": "forge"
+        }
+      ]
+    },
+    {
+      "id": "examplemod-c",
+      "version": "3.0.0",
+      "dependencies": [
+        {
+          "id": "forge"
+        }
+      ]
+    }
+  ]
+}

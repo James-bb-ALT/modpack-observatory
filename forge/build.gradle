@@ -1,0 +1,82 @@
+// ForgeGradle 6.0.21 is applied via the buildscript classpath, NOT the
+// plugins DSL: the plugin-marker artifact
+// (net.minecraftforge.gradle:net.minecraftforge.gradle.gradle.plugin:6.0.21)
+// is no longer published on the Gradle Plugin Portal nor on
+// maven.minecraftforge.net (both list only 7.0.x markers as of
+// 2026-12-09), while the main artifact
+// (net.minecraftforge.gradle:ForgeGradle:6.0.21) still is. The buildscript
+// approach is the documented pre-DSL way to apply ForgeGradle and pins
+// the exact same version.
+buildscript {
+    repositories {
+        maven { url = 'https://maven.minecraftforge.net' }
+        mavenCentral()
+        gradlePluginPortal()
+    }
+    dependencies {
+        classpath 'net.minecraftforge.gradle:ForgeGradle:6.0.21'
+    }
+}
+
+apply plugin: 'java'
+apply plugin: 'net.minecraftforge.gradle'
+
+version = '0.1.0'
+group = 'dev.observatory'
+
+base {
+    archivesName = 'observatory-forge'
+}
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(17)
+    }
+}
+
+minecraft {
+    // Official mappings (mojmap) 1.20.1, Forge 47.2.0 — both pinned exactly.
+    mappings channel: 'official', version: '1.20.1'
+
+    runs {
+        client {
+            workingDirectory project.file('run')
+            property 'forge.logging.markers', 'REGISTRIES'
+            property 'forge.logging.console.level', 'debug'
+            mods {
+                observatory {
+                    source sourceSets.main
+                }
+            }
+        }
+        server {
+            workingDirectory project.file('run')
+            property 'forge.logging.markers', 'REGISTRIES'
+            property 'forge.logging.console.level', 'debug'
+            mods {
+                observatory {
+                    source sourceSets.main
+                }
+            }
+        }
+    }
+}
+
+repositories {
+    maven { url = 'https://maven.minecraftforge.net' }
+    mavenCentral()
+}
+
+dependencies {
+    minecraft 'net.minecraftforge:forge:1.20.1-47.2.0'
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.10.1'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher:1.10.1'
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+test {
+    useJUnitPlatform()
+}

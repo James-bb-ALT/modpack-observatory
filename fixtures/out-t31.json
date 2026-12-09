@@ -1,0 +1,32 @@
+{
+  "fixture_id": "T31",
+  "synthetic": true,
+  "segments": [
+    {
+      "segment": 1,
+      "process_id": 1234,
+      "process_start_ticks": 100000
+    },
+    {
+      "segment": 2,
+      "process_id": 5678,
+      "process_start_ticks": 200000
+    }
+  ],
+  "clock_offset_ms": 250,
+  "clock_uncertainty_ms": 50,
+  "cross_segment_comparison": "uncertain \u2014 do not merge durations across the restart",
+  "pid_identity_check_live": {
+    "process_1": {
+      "pid": 4265,
+      "start_ticks": 68774
+    },
+    "process_2": {
+      "pid": 4266,
+      "start_ticks": 68794
+    },
+    "same_process_reread_stable": true,
+    "distinct_identities": true,
+    "note": "identity is (pid, start_ticks): a reused PID after a restart has a different start_ticks, so it is a new process \u2014 PID reuse alone can never merge two runs"
+  }
+}
