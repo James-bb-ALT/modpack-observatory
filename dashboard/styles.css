@@ -142,6 +142,16 @@ body {
   background: rgba(29, 58, 36, 0.45);
   color: #bbf7d0;
 }
+.mc-pill.launcher {
+  border-color: rgba(251, 191, 36, 0.45);
+  background: rgba(66, 48, 8, 0.45);
+  color: #fde68a;
+}
+.mc-pill.scanning {
+  border-color: rgba(56, 189, 248, 0.55);
+  background: rgba(14, 58, 82, 0.5);
+  color: #bae6fd;
+}
 .mc-dot {
   width: 8px;
   height: 8px;
@@ -152,6 +162,36 @@ body {
 .mc-pill.running .mc-dot {
   background: var(--accent-green);
   box-shadow: 0 0 0 3px rgba(74, 222, 128, 0.22);
+}
+.mc-pill.launcher .mc-dot {
+  background: var(--warn);
+  box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.22);
+}
+.mc-pill.scanning .mc-dot {
+  background: var(--accent);
+  animation: mcPulse 0.7s ease-in-out infinite alternate;
+}
+@keyframes mcPulse {
+  from { transform: scale(0.85); opacity: 0.5; }
+  to { transform: scale(1.25); opacity: 1; }
+}
+.btn-busy {
+  opacity: 0.75;
+  cursor: wait;
+}
+.toast-banner {
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  z-index: 9998;
+  padding: 10px 14px;
+  border-radius: 9px;
+  background: #101722;
+  color: #e7edf5;
+  border: 1px solid #38bdf8;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+  font-size: 13px;
+  max-width: 380px;
 }
 
 /* KPI Strip */

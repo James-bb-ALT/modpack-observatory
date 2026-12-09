@@ -59,7 +59,7 @@ let state = { events: [], sessionId: null, synthetic: false, page: "Overview",
   labReport: null, labReportName: null,
   bisectPlan: null, bisectPlanName: null, bisectRuns: null, bisectRunsName: null,
   settingsProfile: "Passive", settingsRetentionDays: 30, settingsRedact: true,
-  mcInstances: [], mcLastScan: null,
+  mcInstances: [], mcLaunchers: [], mcLastScan: null, mcScanning: false,
   collapsedGroups: new Set(JSON.parse(safeStorageGet("obs_collapsed_groups", "[]"))) };
 
 const $ = (id) => document.getElementById(id);
@@ -435,10 +435,19 @@ function incidentStats(evs) {
 
 function renderMinecraftCard() {
   const list = state.mcInstances || [];
+  const launchers = state.mcLaunchers || [];
+  const scanNote = state.mcScanning
+    ? "Escaneando processos Java e launchers…"
+    : (state.mcLastScan ? `Última verificação: ${esc(state.mcLastScan)}` : "");
+  const btnLbl = state.mcScanning ? "⏳ Detectando…" : "↻ Verificar novamente";
   if (!list.length) {
+    const launcherInfo = launchers.length
+      ? `<p>Launchers abertos detectados: ${launchers.map((l) => `<span class="badge kind-sampled">${esc(l.name)} (PID ${l.pid})</span>`).join(" ")} — inicie o jogo no launcher para detectar o processo Java do Minecraft.</p>`
+      : "";
     return `<div class="card"><h3>Minecraft em Execução (Detecção Automática)</h3>
-      <p class="muted">Nenhuma instância do Minecraft (Java/Forge/Fabric/NeoForge) detectada em execução neste momento.${state.mcLastScan ? ` Última verificação: ${esc(state.mcLastScan)}.` : ""}</p>
-      <p><button type="button" data-mc-rescan="1">↻ Verificar novamente</button></p></div>`;
+      <p class="muted">Nenhuma instância do Minecraft (Java/Forge/Fabric/NeoForge) em execução no momento.${scanNote ? ` ${scanNote}.` : ""}</p>
+      ${launcherInfo}
+      <p><button type="button" data-mc-rescan="1" ${state.mcScanning ? "disabled class='btn-busy'" : ""}>${btnLbl}</button></p></div>`;
   }
   const rows = list.map((inst) => {
     const loaderTxt = [inst.loader, inst.loader_version].filter(Boolean).join(" ");
@@ -460,7 +469,10 @@ function renderMinecraftCard() {
   }).join("");
   return `<div class="card mc-card"><h3>Minecraft em Execução (${list.length} detectada${list.length > 1 ? "s" : ""})</h3>
     ${rows}
-    <p style="margin-top:8px;margin-bottom:0"><button type="button" class="btn-sm" data-mc-rescan="1">↻ Atualizar detecção</button></p></div>`;
+    <p style="margin-top:8px;margin-bottom:0;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+      <button type="button" class="btn-sm ${state.mcScanning ? "btn-busy" : ""}" data-mc-rescan="1" ${state.mcScanning ? "disabled" : ""}>${state.mcScanning ? "⏳ Detectando…" : "↻ Atualizar detecção"}</button>
+      ${scanNote ? `<span class="muted">${scanNote}</span>` : ""}
+    </p></div>`;
 }
 
 function renderOverview(s) {
@@ -1667,7 +1679,7 @@ function render() {
   }
   page.querySelectorAll("[data-mc-rescan]").forEach((btn) => {
     btn.addEventListener("click", () => {
-      refreshMinecraftInstances().catch(() => {});
+      refreshMinecraftInstances(true).catch(() => {});
     });
   });
   page.querySelectorAll("[data-mc-pid]").forEach((btn) => {
@@ -1808,29 +1820,77 @@ async function loadApiSessions(loadSelected = true) {
   }
 }
 
-async function refreshMinecraftInstances() {
+function showToast(msg) {
+  if (typeof document === "undefined" || !document.body || !document.body.appendChild) return;
+  let el = $("obsToast");
+  if (!el) {
+    el = document.createElement("div");
+    el.id = "obsToast";
+    el.className = "toast-banner";
+    document.body.appendChild(el);
+  }
+  el.textContent = msg;
+  el.hidden = false;
+  clearTimeout(showToast._timer);
+  showToast._timer = setTimeout(() => { el.hidden = true; }, 3500);
+}
+
+async function refreshMinecraftInstances(interactive = false) {
+  if (state.mcScanning) return;
   const pill = $("mcStatusBadge");
   const txt = $("mcStatusText");
+  const btn = $("rescanMcBtn");
+  state.mcScanning = true;
+  if (pill) pill.className = "mc-pill scanning";
+  if (txt) txt.textContent = "Escaneando processos…";
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = "⏳ Detectando…";
+    if (btn.classList) btn.classList.add("btn-busy");
+  }
+  if (interactive && state.page === "Overview") render();
   try {
     const res = await fetch("/v1/instances");
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
     state.mcInstances = data.instances || [];
+    state.mcLaunchers = data.launchers || [];
     state.mcLastScan = new Date().toLocaleTimeString();
+    let feedback = "";
     if (state.mcInstances.length) {
       const first = state.mcInstances[0];
       const loader = first.loader || "Java";
       const ver = first.mc_version || "?";
       if (pill) pill.className = "mc-pill running";
       if (txt) txt.textContent = `MC: ${first.instance_name} (${ver} · ${loader} · PID ${first.pid})`;
+      feedback = `✓ ${state.mcInstances.length} instância(s) encontrada(s): ${first.instance_name} (PID ${first.pid})`;
+    } else if (state.mcLaunchers.length) {
+      const ln = state.mcLaunchers.map((l) => l.name).join(", ");
+      if (pill) pill.className = "mc-pill launcher";
+      if (txt) txt.textContent = `Launcher aberto: ${ln} (jogo não iniciado)`;
+      feedback = `Verificado às ${state.mcLastScan}: ${ln} aberto, mas nenhuma instância Java do jogo em execução.`;
     } else {
       if (pill) pill.className = "mc-pill idle";
       if (txt) txt.textContent = "Nenhum Minecraft rodando";
+      feedback = `Verificado às ${state.mcLastScan}: nenhuma instância do Minecraft em execução.`;
     }
-    if (state.page === "Overview") render();
-  } catch {
+    if (interactive) showToast(feedback);
+    if (btn) {
+      btn.textContent = state.mcInstances.length ? "✓ Detectado!" : "✓ Verificado";
+      setTimeout(() => { if (!state.mcScanning) btn.textContent = "↻ Detectar"; }, 1800);
+    }
+  } catch (err) {
     if (pill) pill.className = "mc-pill idle";
     if (txt) txt.textContent = "Detector offline";
+    if (interactive) showToast("Falha ao detectar processos: " + (err && err.message ? err.message : err));
+    if (btn) btn.textContent = "↻ Detectar";
+  } finally {
+    state.mcScanning = false;
+    if (btn) {
+      btn.disabled = false;
+      if (btn.classList) btn.classList.remove("btn-busy");
+    }
+    if (state.page === "Overview") render();
   }
 }
 
@@ -1910,13 +1970,13 @@ document.addEventListener("DOMContentLoaded", () => {
   if (closeInsBtn) closeInsBtn.addEventListener("click", toggleIns);
 
   const rescanBtn = $("rescanMcBtn");
-  if (rescanBtn) rescanBtn.addEventListener("click", () => { refreshMinecraftInstances(); });
+  if (rescanBtn) rescanBtn.addEventListener("click", () => { refreshMinecraftInstances(true); });
   const mcPill = $("mcStatusBadge");
   if (mcPill) mcPill.addEventListener("click", () => {
     state.page = "Overview";
     buildNav();
     render();
-    refreshMinecraftInstances();
+    refreshMinecraftInstances(true);
   });
 
   $("filePicker").addEventListener("change", async (ev) => {

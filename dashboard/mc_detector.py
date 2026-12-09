@@ -228,9 +228,23 @@ def parse_minecraft_process(
     }
 
 
-def _list_java_processes_windows() -> list[tuple[int, str, str, str | None]]:
+LAUNCHER_PROCS = {
+    "modrinth app.exe": "Modrinth App",
+    "prismlauncher.exe": "Prism Launcher",
+    "multimc.exe": "MultiMC",
+    "curseforge.exe": "CurseForge",
+    "atlauncher.exe": "ATLauncher",
+    "minecraft.exe": "Minecraft Launcher",
+    "gdlauncher.exe": "GDLauncher",
+}
+
+
+def _list_java_processes_windows() -> tuple[list[tuple[int, str, str, str | None]], list[dict[str, Any]]]:
     ps_script = (
-        "Get-CimInstance Win32_Process -Filter \"Name='java.exe' OR Name='javaw.exe'\" "
+        "Get-CimInstance Win32_Process -Filter "
+        "\"Name='java.exe' OR Name='javaw.exe' OR Name='Modrinth App.exe' "
+        "OR Name='PrismLauncher.exe' OR Name='MultiMC.exe' OR Name='CurseForge.exe' "
+        "OR Name='ATLauncher.exe' OR Name='Minecraft.exe' OR Name='GDLauncher.exe'\" "
         "| Select-Object ProcessId,Name,CommandLine,CreationDate "
         "| ConvertTo-Json -Compress"
     )
@@ -244,27 +258,37 @@ def _list_java_processes_windows() -> list[tuple[int, str, str, str | None]]:
             creationflags=creation_flags,
         )
     except (OSError, subprocess.SubprocessError):
-        return []
+        return [], []
     raw = (res.stdout or "").strip()
     if not raw:
-        return []
+        return [], []
     try:
         data = json.loads(raw)
     except json.JSONDecodeError:
-        return []
+        return [], []
     if isinstance(data, dict):
         data = [data]
-    out: list[tuple[int, str, str, str | None]] = []
+    java_out: list[tuple[int, str, str, str | None]] = []
+    launchers: list[dict[str, Any]] = []
+    seen_launchers: set[str] = set()
     for row in data:
         if not isinstance(row, dict):
             continue
         pid = row.get("ProcessId")
-        name = row.get("Name") or "java.exe"
-        cmd = row.get("CommandLine") or ""
+        name = str(row.get("Name") or "")
+        cmd = str(row.get("CommandLine") or "")
         created = row.get("CreationDate")
-        if isinstance(pid, int) and cmd:
-            out.append((pid, str(name), str(cmd), str(created) if created else None))
-    return out
+        if not isinstance(pid, int):
+            continue
+        low_name = name.lower()
+        if low_name in LAUNCHER_PROCS:
+            lname = LAUNCHER_PROCS[low_name]
+            if lname not in seen_launchers:
+                seen_launchers.add(lname)
+                launchers.append({"name": lname, "pid": pid, "process_name": name})
+        elif cmd:
+            java_out.append((pid, name or "java.exe", cmd, str(created) if created else None))
+    return java_out, launchers
 
 
 def _list_java_processes_posix() -> list[tuple[int, str, str, str | None]]:
@@ -288,17 +312,21 @@ def _list_java_processes_posix() -> list[tuple[int, str, str, str | None]]:
     return out
 
 
-def detect_instances() -> list[dict[str, Any]]:
-    procs = (
-        _list_java_processes_windows()
-        if sys.platform == "win32"
-        else _list_java_processes_posix()
-    )
+def detect_instances_and_launchers() -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    if sys.platform == "win32":
+        procs, launchers = _list_java_processes_windows()
+    else:
+        procs, launchers = _list_java_processes_posix(), []
     instances: list[dict[str, Any]] = []
     for pid, name, cmdline, created in procs:
         parsed = parse_minecraft_process(pid, name, cmdline, created)
         if parsed is not None:
             instances.append(parsed)
+    return instances, launchers
+
+
+def detect_instances() -> list[dict[str, Any]]:
+    instances, _ = detect_instances_and_launchers()
     return instances
 
 
@@ -323,10 +351,12 @@ def resolve_instance_session(pid: int, rel_file: str) -> Path | None:
 
 
 def snapshot() -> dict[str, Any]:
+    instances, launchers = detect_instances_and_launchers()
     return {
         "detected_at": _dt.datetime.now(_dt.timezone.utc).isoformat(),
         "platform": sys.platform,
-        "instances": detect_instances(),
+        "instances": instances,
+        "launchers": launchers,
     }
 
 
