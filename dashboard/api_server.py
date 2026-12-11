@@ -294,7 +294,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = self.path.split("?", 1)[0]
-        if path not in ("/v1/capture", "/v1/mark", "/v1/export"):
+        if path not in ("/v1/capture", "/v1/mark", "/v1/export", "/v1/sessions/clear"):
             return self._send(404, {"error": "unknown endpoint"})
         if not self._require_token():
             return
@@ -306,6 +306,34 @@ class Handler(BaseHTTPRequestHandler):
             body = json.loads(raw.decode("utf-8")) if raw else {}
         except json.JSONDecodeError:
             return self._send(400, {"error": "invalid JSON"})
+        if path == "/v1/sessions/clear":
+            deleted_files = 0
+            deleted_dirs = 0
+            errors: list[str] = []
+            if body.get("delete_files") is True:
+                pid = body.get("pid")
+                if pid is not None and not isinstance(pid, int):
+                    return self._send(400, {"error": "pid must be an integer"})
+                inst_res = mc_detector.clear_instance_sessions(pid)
+                deleted_files += inst_res["deleted_files"]
+                deleted_dirs += inst_res["deleted_dirs"]
+                errors.extend(inst_res["errors"])
+                sdir = sessions_dir().resolve()
+                examples_dir = (REPO_ROOT / "examples").resolve()
+                if sdir != examples_dir and sdir.is_dir():
+                    for jf in list(sdir.glob("*.jsonl")):
+                        try:
+                            jf.resolve().relative_to(sdir)
+                            jf.unlink()
+                            deleted_files += 1
+                        except (ValueError, OSError) as exc:
+                            errors.append(f"{jf.name}: {exc}")
+            return self._send(200, {
+                "status": "cleared",
+                "deleted_files": deleted_files,
+                "deleted_dirs": deleted_dirs,
+                "errors": errors,
+            })
         if path == "/v1/capture":
             return self._send(501, {"error": "not implemented",
                                     "detail": "capture needs a live heartbeat file; "

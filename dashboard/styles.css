@@ -179,6 +179,16 @@ body {
   opacity: 0.75;
   cursor: wait;
 }
+.btn-danger {
+  background: rgba(127, 29, 29, 0.35);
+  border-color: rgba(248, 113, 113, 0.45);
+  color: #fecaca;
+}
+.btn-danger:hover {
+  background: rgba(153, 27, 27, 0.55);
+  border-color: #f87171;
+  color: #fff;
+}
 .toast-banner {
   position: fixed;
   right: 18px;

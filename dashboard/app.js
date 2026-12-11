@@ -2059,6 +2059,57 @@ async function loadApiSessions(loadSelected = true) {
   }
 }
 
+function getApiToken() {
+  if (typeof document !== "undefined" && document.querySelector) {
+    const meta = document.querySelector('meta[name="observatory-token"]');
+    if (meta && meta.content) return meta.content;
+  }
+  return (typeof sessionStorage !== "undefined" && sessionStorage.getItem("obs_token")) || "";
+}
+
+function resetDashboardState() {
+  state.events = [];
+  state.sessionId = null;
+  state.synthetic = false;
+  state.t0 = 0;
+  state.selected = null;
+  state.selectedIncident = null;
+  state.selectedStartupSeq = null;
+  state.compareEvents = null;
+  state.compareId = null;
+  state.labReport = null;
+  state.labReportName = null;
+  state.bisectPlan = null;
+  state.bisectPlanName = null;
+  state.bisectRuns = null;
+  state.bisectRunsName = null;
+  state.rangeFrom = 0;
+  state.rangeTo = 30;
+  state.modFilter = "";
+  state.threadFilter = "";
+  state.cpuThread = "";
+  state.cpuZoom = null;
+  state.tlFrom = null;
+  state.tlTo = null;
+
+  if (typeof document !== "undefined") {
+    if ($("rangeFrom")) $("rangeFrom").value = 0;
+    if ($("rangeTo")) $("rangeTo").value = 30;
+    if ($("modFilter")) $("modFilter").value = "";
+    if ($("threadFilter")) $("threadFilter").value = "";
+    if ($("filePicker")) $("filePicker").value = "";
+    if ($("recBadge")) {
+      $("recBadge").textContent = "Offline";
+      $("recBadge").className = "badge";
+    }
+    if ($("rangeNote")) $("rangeNote").textContent = "Painel limpo — pronto para nova sessão.";
+    if ($("inspectorBody")) {
+      $("inspectorBody").innerHTML = '<p class="muted">Clique em um frame, incidente ou linha da tabela para inspecionar o evento completo aqui.</p>';
+    }
+  }
+  render();
+}
+
 function showToast(msg) {
   if (typeof document === "undefined" || !document.body || !document.body.appendChild) return;
   let el = $("obsToast");
@@ -2251,6 +2302,37 @@ document.addEventListener("DOMContentLoaded", () => {
     a.download = "observatory-selection.json";
     a.click();
     URL.revokeObjectURL(a.href);
+  });
+  const clearBtn = $("clearSessionBtn");
+  if (clearBtn) clearBtn.addEventListener("click", async () => {
+    resetDashboardState();
+    const token = getApiToken();
+    const wantsDelete = token && typeof confirm === "function"
+      ? confirm("Deseja também apagar os arquivos de sessões antigas gravadas no disco para começar uma nova sessão limpa?\n\nOK = Limpar painel e apagar sessões antigas\nCancelar = Limpar apenas o painel")
+      : false;
+    if (!wantsDelete) {
+      showToast("Painel limpo e pronto para uma nova sessão.");
+      return;
+    }
+    try {
+      const res = await fetch("/v1/sessions/clear", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Observatory-Token": token,
+        },
+        body: JSON.stringify({ delete_files: true }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.detail || data.error || `HTTP ${res.status}`);
+      await loadApiSessions(false).catch(() => {});
+      await refreshMinecraftInstances(false).catch(() => {});
+      const totalRemoved = (data.deleted_files || 0) + (data.deleted_dirs || 0);
+      const warnSuffix = data.errors && data.errors.length ? ` (${data.errors.length} em uso)` : "";
+      showToast(`Nova sessão pronta! ${totalRemoved} item(ns) antigo(s) removido(s)${warnSuffix}.`);
+    } catch (err) {
+      showToast("Painel limpo, mas falhou ao apagar arquivos: " + (err && err.message ? err.message : err));
+    }
   });
 
   if (typeof fetch === "function") {

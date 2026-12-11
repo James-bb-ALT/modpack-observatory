@@ -58,6 +58,12 @@ class DesktopHandler(api_server.Handler):
             return
         ctype, _ = mimetypes.guess_type(str(target))
         data = target.read_bytes()
+        if rel == "index.html":
+            html = data.decode("utf-8")
+            meta_tag = f'<meta name="observatory-token" content="{api_server.TOKEN}">\n'
+            if "</head>" in html:
+                html = html.replace("</head>", f"{meta_tag}</head>", 1)
+            data = html.encode("utf-8")
         self.send_response(200)
         self.send_header("Content-Type", f"{ctype or 'application/octet-stream'}; charset=utf-8")
         self.send_header("Content-Length", str(len(data)))

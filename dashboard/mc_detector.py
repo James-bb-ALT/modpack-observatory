@@ -12,6 +12,7 @@ import json
 import os
 import re
 import shlex
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -352,6 +353,45 @@ def resolve_instance_session(pid: int, rel_file: str) -> Path | None:
                 if cand.is_file() and cand.suffix.lower() == ".jsonl":
                     return cand
     return None
+
+
+def clear_instance_sessions(pid: int | None = None) -> dict[str, Any]:
+    """Safely remove recorded files/folders inside detected instance observatory/sessions dirs."""
+    deleted_files = 0
+    deleted_dirs = 0
+    errors: list[str] = []
+    seen_dirs: set[Path] = set()
+    for inst in detect_instances():
+        if pid is not None and inst.get("pid") != pid:
+            continue
+        gd_str = inst.get("game_dir")
+        if not gd_str:
+            continue
+        gd = Path(gd_str).resolve()
+        sess_root = (gd / "observatory" / "sessions").resolve()
+        try:
+            sess_root.relative_to(gd)
+        except ValueError:
+            continue
+        if sess_root in seen_dirs or not sess_root.is_dir():
+            continue
+        seen_dirs.add(sess_root)
+        for entry in list(sess_root.iterdir()):
+            resolved = entry.resolve()
+            try:
+                resolved.relative_to(sess_root)
+            except ValueError:
+                continue
+            try:
+                if entry.is_dir() and not entry.is_symlink():
+                    shutil.rmtree(resolved)
+                    deleted_dirs += 1
+                else:
+                    entry.unlink()
+                    deleted_files += 1
+            except OSError as exc:
+                errors.append(f"{entry.name}: {exc}")
+    return {"deleted_files": deleted_files, "deleted_dirs": deleted_dirs, "errors": errors}
 
 
 def snapshot() -> dict[str, Any]:
