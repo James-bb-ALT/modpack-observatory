@@ -92,7 +92,8 @@ class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
     def log_message(self, fmt, *args):  # keep stdout clean; no tokens logged
-        sys.stderr.write(f"[api] {self.address_string()} {fmt % args}\n")
+        if sys.stderr is not None:  # pythonw has no console
+            sys.stderr.write(f"[api] {self.address_string()} {fmt % args}\n")
 
     def _cors(self):
         origin = self.headers.get("Origin", "")

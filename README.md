@@ -1,5 +1,15 @@
 # Modpack Observatory
 
+## Desktop 0.1.1
+
+Run `scripts/observatory-desktop.pyw` with Python and pywebview. The desktop
+checks every two seconds for new events in Modrinth profiles under
+`%APPDATA%/ModrinthApp/profiles`, detected game directories and local
+`sessions/` (override with `OBSERVATORY_SESSIONS_DIR`). Forge 0.1.0 starts
+automatic recording on local world load. Choose an earlier recording in
+the session list or click **Acompanhar** to follow the newest again.
+History reads the original files in place. Deleting them removes history.
+
 Observability, profiling, diagnostics, failure reproduction and fix
 validation for Minecraft Java 1.20.1 / Forge 47.x modpacks — task manager +
 frame debugger + flight recorder + profiler + crash analyzer + benchmark

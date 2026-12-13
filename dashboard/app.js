@@ -5,6 +5,10 @@
    "not implemented in this slice". */
 "use strict";
 
+// Large recordings exceed the engine's function argument limit with spread.
+const maximum = values => values.reduce((a, b) => Math.max(a, b), -Infinity);
+const minimum = values => values.reduce((a, b) => Math.min(a, b), Infinity);
+
 const PAGES = ["Overview", "Frame Inspector", "Timeline", "CPU/Threads", "Mods", "Memory",
   "Worldgen", "Entities/Ticks", "GPU/Render", "Network/I/O", "Startup",
   "Mixins/Events", "Incidents", "Benchmark Lab", "Performance/Comparison",
@@ -109,10 +113,10 @@ function stats() {
     fps: frames.length && state.rangeTo > state.rangeFrom
       ? frames.length / (state.rangeTo - state.rangeFrom) : null,
     p50: percentile(frames, 50), p95: percentile(frames, 95),
-    p99: percentile(frames, 99), max: frames.length ? Math.max(...frames) : null,
+    p99: percentile(frames, 99), max: frames.length ? maximum(frames) : null,
     mspt: percentile(ticks, 50), msptP99: percentile(ticks, 99),
     heapLast: heap.length ? heap[heap.length - 1] : null,
-    heapMax: heap.length ? Math.max(...heap) : null,
+    heapMax: heap.length ? maximum(heap) : null,
     rssLast: rss.length ? rss[rss.length - 1] : null,
     vramLast: vram.length ? vram[vram.length - 1] : null,
     gpuP95: gpuQ.length ? percentile(gpuQ, 95) : null,
@@ -137,11 +141,11 @@ function renderKpis(s) {
 
 function histogram(vals, bins = 20) {
   if (!vals.length) return "<p class='muted'>No data in the selected range — not measured, not zero.</p>";
-  const max = Math.max(...vals), min = Math.min(...vals);
+  const max = maximum(vals), min = minimum(vals);
   const width = (max - min) / bins || 1;
   const counts = Array(bins).fill(0);
   vals.forEach((v) => { counts[Math.min(bins - 1, Math.floor((v - min) / width))]++; });
-  const peak = Math.max(...counts);
+  const peak = maximum(counts);
   return counts.map((c, i) => {
     const lo = min + i * width;
     const cls = lo > 50 ? "crit" : lo > 33.33 ? "warn" : "";
@@ -214,9 +218,9 @@ function lineChart(series, opts = {}) {
 
   const padL = 70, padR = 20, padT = 18, padB = 46;
   const plotW = W - padL - padR, plotH = H - padT - padB;
-  const t0 = Math.min(...series.flatMap((s) => s.points.map((p) => p[0])));
-  const t1 = Math.max(...series.flatMap((s) => s.points.map((p) => p[0])));
-  const rawMax = Math.max(...all, 1);
+  const t0 = minimum(series.flatMap((s) => s.points.map((p) => p[0])));
+  const t1 = maximum(series.flatMap((s) => s.points.map((p) => p[0])));
+  const rawMax = Math.max(maximum(all), 1);
   const min = opts.minZero ? 0 : Math.min(0, ...all);
   const max = rawMax === min ? min + 1 : rawMax * 1.06;
   const span = Math.max(0.1, t1 - t0);
@@ -547,7 +551,7 @@ function renderMinecraftCard() {
     const memTxt = inst.xmx_mb ? ` · -Xmx ${inst.xmx_mb} MB` : "";
     const modBadge = inst.observatory_mod ? kindBadge("measured") : `<span class="badge">mod observatory ausente</span>`;
     const sessBtns = (inst.sessions || []).slice(0, 3).map((sf) =>
-      `<button type="button" class="btn-primary btn-sm" data-mc-pid="${inst.pid}" data-mc-file="${esc(sf.rel)}">Carregar ${esc(sf.file)}</button>`
+      `<button type="button" class="btn-primary btn-sm" data-recording="${esc(sf.recording || "")}" data-mc-pid="${inst.pid}" data-mc-file="${esc(sf.rel)}">Carregar ${esc(sf.file)}</button>`
     ).join(" ");
     return `<div class="mc-inst-row">
       <div class="mc-inst-meta">
@@ -653,7 +657,7 @@ function renderMemory(s) {
         const b = m.hist.baseline[c.cls] || { instances: 0, shallow: 0 };
         return { cls: c.cls, dInst: c.instances - b.instances, dBytes: c.shallow - b.shallow, cur: c.shallow, retained: c.retained };
       }).sort((a, b) => b.dBytes - a.dBytes) : [];
-  return `<div class="card"><h3>Memory — ${m.samples.length} samples · heap last ${fmt(heapVals.length ? heapVals[heapVals.length - 1] : null, 0)} MB (max ${fmt(heapVals.length ? Math.max(...heapVals) : null, 0)} MB)</h3>
+  return `<div class="card"><h3>Memory — ${m.samples.length} samples · heap last ${fmt(heapVals.length ? heapVals[heapVals.length - 1] : null, 0)} MB (max ${fmt(heapVals.length ? maximum(heapVals) : null, 0)} MB)</h3>
     <p class="muted">Heap committed is NOT RSS, and heap used is NOT retained size. Categories are never summed across overlapping kinds. Warmup (first ${fmt(m.warmup, 0)} s) is excluded from the leak slope.</p></div>
   <div class="card"><h3>Heap / RSS / native / VRAM over time (MB)</h3><div id="memChart"></div></div>
   <div class="card"><h3>Post-GC live set (comparable samples only)</h3><div id="postGcChart"></div>
@@ -686,13 +690,13 @@ function renderGpu(s) {
     <p class="muted">To capture a real frame for inspection: RenderDoc — open RenderDoc, launch the game, press the capture key during the slow frame (docs: https://renderdoc.org/docs/); Nsight Graphics — Frame Profiler / GPU Trace on the running game (https://developer.nvidia.com/nsight-graphics). The observatory only provides glDebug labels/groups when enabled — it does not inject a capture itself.</p></div>`;
   }
   const durs = g.durs;
-  const passRows = Object.entries(g.passes).map(([p, vals]) => ({ pass: p, count: vals.length, p50: percentile(vals, 50), p95: percentile(vals, 95), max: Math.max(...vals) })).sort((a, b) => b.p95 - a.p95);
+  const passRows = Object.entries(g.passes).map(([p, vals]) => ({ pass: p, count: vals.length, p50: percentile(vals, 50), p95: percentile(vals, 95), max: maximum(vals) })).sort((a, b) => b.p95 - a.p95);
   const phaseRows = Object.entries(g.phases).map(([p, v]) => ({ phase: p, count: v.count, cpuP95: percentile(v.cpu, 95), gpuP95: percentile(v.gpu, 95) }));
   const live = g.ledger.filter((r) => !r.deleted);
   const liveBytes = live.reduce((a, r) => a + r.bytes, 0);
   const peakBytes = g.ledger.reduce((a, r) => a + r.bytes, 0);
   return `<div class="card"><h3>GPU / Render — ${g.queries.length} timer queries · coverage ${g.coverage === null ? "not measured" : fmt(g.coverage * 100, 0) + "%"} (available / frames) · backlog max ${g.backlogMax}</h3>
-    <p>GPU p50 ${fmt(percentile(durs, 50))} ms · p95 ${fmt(percentile(durs, 95))} ms · p99 ${fmt(percentile(durs, 99))} ms · max ${fmt(durs.length ? Math.max(...durs) : null)} ms — timer-query results are delayed and non-blocking; a low coverage means most frames have no GPU measurement.</p>
+    <p>GPU p50 ${fmt(percentile(durs, 50))} ms · p95 ${fmt(percentile(durs, 95))} ms · p99 ${fmt(percentile(durs, 99))} ms · max ${fmt(durs.length ? maximum(durs) : null)} ms — timer-query results are delayed and non-blocking; a low coverage means most frames have no GPU measurement.</p>
     <p class="muted">Renderer: ${esc(g.renderer || "not measured")} · shader pack: ${esc(g.shader || "not measured")} · CPU submit and GPU run in parallel and are shown in separate lanes — they are never summed as a wall-clock decomposition.</p></div>
   <div class="card"><h3>CPU submit vs GPU duration (separate lanes)</h3><div id="gpuChart"></div></div>
   <div class="card"><h3>Pass breakdown (timer queries per pass)</h3>
@@ -1094,7 +1098,7 @@ function flameStats(evs, threadFilter) {
   });
   const asyncFlows = Object.entries(flows).map(([id, ns]) => {
     const s = [...ns].sort((a, b) => a.tsNs - b.tsNs);
-    const wallMs = s.length > 1 ? (Math.max(...s.map((n) => n.tsNs + n.durMs * 1e6)) - Math.min(...s.map((n) => n.tsNs))) / 1e6 : s[0].durMs;
+    const wallMs = s.length > 1 ? (maximum(s.map((n) => n.tsNs + n.durMs * 1e6)) - minimum(s.map((n) => n.tsNs))) / 1e6 : s[0].durMs;
     return { id, spans: s.map((n) => `${n.name} (${n.thread}, ${fmt(n.durMs, 1)} ms)`), wallMs };
   });
   return { spans: kept, roots, totalMs, totalSelfMs, agg, hot, bottomUp, threads,
@@ -1268,9 +1272,9 @@ function compareStats(baseEvs, candEvs) {
     const chunks = evs.filter((e) => e.event_type === "worldgen.chunk").length;
     const span = evs.length >= 2 ? Math.max(0.001, (evs[evs.length - 1].ts_ns - evs[0].ts_ns) / 1e9) : null;
     return { frameMedian: percentile(frames, 50), frameP95: percentile(frames, 95),
-      frameP99: percentile(frames, 99), frameMax: frames.length ? Math.max(...frames) : null,
+      frameP99: percentile(frames, 99), frameMax: frames.length ? maximum(frames) : null,
       tickMedian: percentile(ticks, 50), tickP99: percentile(ticks, 99),
-      heapMax: heap.length ? Math.max(...heap) : null,
+      heapMax: heap.length ? maximum(heap) : null,
       chunksPerS: span ? chunks / span : null, frames: frames.length, ticks: ticks.length };
   };
   const b = summ(baseEvs), c = summ(candEvs);
@@ -1474,10 +1478,10 @@ function heatmapCanvas(tiles, title) {
   ctx.fillStyle = "#888"; ctx.font = "12px monospace";
   if (!tiles.length) { ctx.fillText("No tile data in range", 10, 20); return c; }
   const xs = tiles.map((t) => t.tx), zs = tiles.map((t) => t.tz);
-  const x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs);
+  const x0 = minimum(xs), x1 = maximum(xs), z0 = minimum(zs), z1 = maximum(zs);
   const cols = Math.max(1, x1 - x0 + 1), rows = Math.max(1, z1 - z0 + 1);
   const cw = 900 / cols, ch = 220 / rows;
-  const max = Math.max(...tiles.map((t) => t.total));
+  const max = maximum(tiles.map((t) => t.total));
   tiles.forEach((t) => {
     const r = max ? t.total / max : 0;
     ctx.fillStyle = r > 0.66 ? "#b23a2e" : r > 0.33 ? "#b58900" : "#2c6e3f";
@@ -1509,13 +1513,13 @@ function renderWorldgen(s) {
   });
   const stageRows = Object.entries(w.stages)
     .filter(([st]) => !stgF || st === stgF)
-    .map(([st, vals]) => ({ stage: st, count: vals.length, p50: percentile(vals, 50), p95: percentile(vals, 95), p99: percentile(vals, 99), max: Math.max(...vals), total: vals.reduce((a, b) => a + b, 0) }))
+    .map(([st, vals]) => ({ stage: st, count: vals.length, p50: percentile(vals, 50), p95: percentile(vals, 95), p99: percentile(vals, 99), max: maximum(vals), total: vals.reduce((a, b) => a + b, 0) }))
     .sort((a, b) => b.total - a.total);
   const featRows = Object.entries(w.features)
-    .map(([f, v]) => ({ feature: f, count: v.count, p95: percentile(v.durs, 95), max: v.durs.length ? Math.max(...v.durs) : null, total: v.durs.reduce((a, b) => a + b, 0), biomes: [...v.biomes].join(", ") }))
+    .map(([f, v]) => ({ feature: f, count: v.count, p95: percentile(v.durs, 95), max: v.durs.length ? maximum(v.durs) : null, total: v.durs.reduce((a, b) => a + b, 0), biomes: [...v.biomes].join(", ") }))
     .sort((a, b) => b.total - a.total);
   const structRows = Object.entries(w.structures)
-    .map(([st, v]) => ({ structure: st, count: v.count, p95: percentile(v.durs, 95), max: v.durs.length ? Math.max(...v.durs) : null }))
+    .map(([st, v]) => ({ structure: st, count: v.count, p95: percentile(v.durs, 95), max: v.durs.length ? maximum(v.durs) : null }))
     .sort((a, b) => b.count - a.count);
   const lodRows = Object.entries(w.lod).map(([step, v]) => ({ step, count: v.count, flows: v.flows.size, p95: percentile(v.durs, 95), waitP95: percentile(v.waits, 95) }));
   const qDepths = w.queue.map((q) => q.queue_depth).filter((x) => typeof x === "number");
@@ -1534,7 +1538,7 @@ function renderWorldgen(s) {
     ${featRows.map((r) => `<tr><td>${esc(r.feature)}</td><td>${r.count}</td><td>${fmt(r.total)}</td><td>${fmt(r.p95)}</td><td>${fmt(r.max)}</td><td>${esc(r.biomes)}</td></tr>`).join("")}</table>
     ${structRows.length ? `<table><tr><th>structure</th><th>placements</th><th>p95 ms</th><th>max ms</th></tr>${structRows.map((r) => `<tr><td>${esc(r.structure)}</td><td>${r.count}</td><td>${fmt(r.p95)}</td><td>${fmt(r.max)}</td></tr>`).join("")}</table>` : "<p class='muted'>No structure events in range.</p>"}</div>
   <div class="card"><h3>Queue / tickets / duplicates</h3>
-    <p>Queue samples: ${w.queue.length} · max depth ${qDepths.length ? Math.max(...qDepths) : "—"} · wait p95 ${fmt(percentile(qWaits, 95))} ms · active workers ${w.queue.length ? (w.queue[w.queue.length - 1].active_workers ?? "—") : "—"}/${w.queue.length ? (w.queue[w.queue.length - 1].max_workers ?? "—") : "—"}</p>
+    <p>Queue samples: ${w.queue.length} · max depth ${qDepths.length ? maximum(qDepths) : "—"} · wait p95 ${fmt(percentile(qWaits, 95))} ms · active workers ${w.queue.length ? (w.queue[w.queue.length - 1].active_workers ?? "—") : "—"}/${w.queue.length ? (w.queue[w.queue.length - 1].max_workers ?? "—") : "—"}</p>
     <p>Tickets: ${w.tickets.length} total · leak suspects (active, non-spawn/forceload, age &gt; 120 s): <b>${w.suspects.length}</b>${w.suspects.length ? " — " + w.suspects.map((t) => esc(`${t.ticket_id} (${t.owner}, ${t.age_s}s, chunk ${JSON.stringify(t.chunk)})`)).join("; ") : ""}</p>
     <p>Duplicate work: ${w.duplicates.length ? w.duplicates.map((d) => esc(`${d.key} x${d.executions}`)).join("; ") : "none detected (coalesced/cancelled requests are not counted)"}</p></div>
   <div class="card"><h3>LOD pipeline (Distant Horizons et al. — per step, flow-linked)</h3>
@@ -1577,7 +1581,7 @@ function renderEntities(s) {
   }
   const dimRows = Object.entries(t.ticksByDim).map(([dim, vals]) => {
     const mean = vals.reduce((a, b) => a + b, 0) / vals.length;
-    return { dim, count: vals.length, mean, p50: percentile(vals, 50), p95: percentile(vals, 95), p99: percentile(vals, 99), max: Math.max(...vals), tps: Math.min(20, 1000 / mean) };
+    return { dim, count: vals.length, mean, p50: percentile(vals, 50), p95: percentile(vals, 95), p99: percentile(vals, 99), max: maximum(vals), tps: Math.min(20, 1000 / mean) };
   });
   const rowHtml = (r, isBlock) => `<tr><td>${esc(r.registry_id)}</td><td>${esc(r.mod_id || "")}</td><td>${r.count}</td><td>${fmt(r.total_ms)}</td><td>${fmt(r.perMax)}</td><td>${fmt(r.ai_ms)}</td><td>${fmt(r.path_ms)}</td><td>${r.total_ms >= 40 || (r.perMax !== null && r.perMax >= 10) ? (r.count > 10 && (r.perMax || 0) < 10 ? "aggregate-hot" : "per-instance-hot") : "—"}</td></tr>`;
   return `<div class="card"><h3>Entities / Ticks — per-dimension MSPT &amp; TPS</h3>
@@ -1922,6 +1926,7 @@ function render() {
   });
   page.querySelectorAll("[data-mc-pid]").forEach((btn) => {
     btn.addEventListener("click", () => {
+      if (desktopMode && btn.dataset.recording) return followRecording(btn.dataset.recording);
       loadInstanceSession(Number(btn.dataset.mcPid), btn.dataset.mcFile).catch((err) => {
         const rn = $("rangeNote");
         if (rn) rn.textContent = "Erro ao carregar sessão da instância: " + err.message;
@@ -2001,7 +2006,57 @@ function buildNav() {
   });
 }
 
-function parseSessionText(text) {
+const desktopMode = typeof document !== "undefined" && document.currentScript?.dataset?.desktop === "1";
+let tracking = null;
+
+function followRecording(id = "") {
+  tracking = { id, key: null, offset: 0 };
+  pollRecording(tracking);
+}
+
+async function pollRecording(cursor) {
+  if (tracking !== cursor) return;
+  const note = $("rangeNote");
+  const select = $("apiSessionSelect");
+  try {
+    const get = async url => {
+      const response = await fetch(url, { cache: "no-store" });
+      if (!response.ok) throw new Error("HTTP " + response.status);
+      return response.json();
+    };
+    const rows = await get("/desktop/recordings");
+    if (tracking !== cursor) return;
+    const list = JSON.stringify(rows.map(r => r.id));
+    if (select.dataset.list !== list) {
+      select.replaceChildren(new Option("Automático · sessão mais recente", ""),
+        ...rows.map(r => new Option(r.label, r.id)));
+      select.dataset.list = list;
+    }
+    select.value = cursor.id;
+    const row = cursor.id ? rows.find(r => r.id === cursor.id) : rows[0];
+    if (!row) {
+      note.textContent = cursor.id ? "Sessão indisponível." : "Aguardando gravação. Entre em um mundo com o Observatory ativo.";
+      return;
+    }
+    if (cursor.key !== row.id || row.size < cursor.offset) {
+      cursor.key = row.id;
+      cursor.offset = 0;
+    }
+    while (cursor.offset < row.size) {
+      const part = await get('/desktop/events?id=' + row.id + '&offset=' + cursor.offset);
+      if (tracking !== cursor || part.offset === cursor.offset) return;
+      parseSessionText(part.text, cursor.offset > 0);
+      cursor.offset = part.offset;
+    }
+    note.textContent = (row.recent ? "Atualizada agora" : "Histórico") + " · " + row.label + " · " + state.events.length + (state.events.length === 1 ? " evento" : " eventos");
+  } catch (err) {
+    if (tracking === cursor) note.textContent = "Falha ao ler gravação: " + err.message;
+  } finally {
+    if (tracking === cursor) setTimeout(() => pollRecording(cursor), 2000);
+  }
+}
+
+function parseSessionText(text, append = false) {
   const events = [];
   let malformed = 0;
   text.split("\n").forEach((line) => {
@@ -2009,6 +2064,17 @@ function parseSessionText(text) {
     try { events.push(JSON.parse(line)); } catch { malformed++; }
   });
   if (!events.length) throw new Error("no readable events in file");
+  if (append) {
+    const extend = Number($("rangeTo").value) === state.rangeTo &&
+      state.rangeTo >= Math.ceil((state.events.at(-1).ts_ns - state.t0) / 1e9);
+    for (const event of events) state.events.push(event);
+    if (extend) {
+      state.rangeTo = Math.max(state.rangeTo, Math.ceil((events.at(-1).ts_ns - state.t0) / 1e9));
+      $("rangeTo").value = state.rangeTo;
+    }
+    render();
+    return;
+  }
   state.events = events;
   state.t0 = events[0].ts_ns || 0;
   state.tlFrom = null; state.tlTo = null; // Timeline window resets to the full session
@@ -2030,6 +2096,7 @@ async function loadSessionById(sid) {
 }
 
 async function loadInstanceSession(pid, relFile) {
+  tracking = null;
   const res = await fetch(`/v1/instances/session?pid=${encodeURIComponent(pid)}&file=${encodeURIComponent(relFile)}`);
   if (!res.ok) throw new Error(`API ${res.status}`);
   parseSessionText(await res.text());
@@ -2272,10 +2339,12 @@ document.addEventListener("DOMContentLoaded", () => {
   $("filePicker").addEventListener("change", async (ev) => {
     const f = ev.target.files[0];
     if (!f) return;
+    tracking = null;
     try { parseSessionText(await f.text()); }
     catch (err) { alert("Não foi possível carregar a sessão: " + err.message); }
   });
   $("loadApiBtn").addEventListener("click", () => {
+    if (desktopMode) return followRecording();
     loadApiSessions(true).catch((err) => {
       const rn = $("rangeNote");
       if (rn) rn.textContent = "API local indisponível: " + err.message;
@@ -2283,6 +2352,7 @@ document.addEventListener("DOMContentLoaded", () => {
   });
   const apiSel = $("apiSessionSelect");
   if (apiSel) apiSel.addEventListener("change", () => {
+    if (desktopMode) return followRecording(apiSel.value);
     if (apiSel.value) loadSessionById(apiSel.value).catch(() => {});
   });
   $("applyRangeBtn").addEventListener("click", () => {
@@ -2305,6 +2375,7 @@ document.addEventListener("DOMContentLoaded", () => {
   });
   const clearBtn = $("clearSessionBtn");
   if (clearBtn) clearBtn.addEventListener("click", async () => {
+    tracking = null;
     resetDashboardState();
     const token = getApiToken();
     const wantsDelete = token && typeof confirm === "function"
@@ -2325,7 +2396,7 @@ document.addEventListener("DOMContentLoaded", () => {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.detail || data.error || `HTTP ${res.status}`);
-      await loadApiSessions(false).catch(() => {});
+      if (!desktopMode) await loadApiSessions(false).catch(() => {});
       await refreshMinecraftInstances(false).catch(() => {});
       const totalRemoved = (data.deleted_files || 0) + (data.deleted_dirs || 0);
       const warnSuffix = data.errors && data.errors.length ? ` (${data.errors.length} em uso)` : "";
@@ -2336,7 +2407,12 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   if (typeof fetch === "function") {
-    loadApiSessions(true).catch(() => {});
+    if (desktopMode) {
+      $("loadApiBtn").textContent = "Acompanhar";
+      $("loadApiBtn").dataset.tip = "Voltar à sessão mais recente e acompanhar novas gravações.";
+      $("apiSessionSelect").dataset.tip = "Selecione uma gravação para consultar o histórico.";
+      followRecording();
+    } else loadApiSessions(true).catch(() => {});
     refreshMinecraftInstances();
     if (typeof setInterval === "function") {
       setInterval(() => { refreshMinecraftInstances(); }, 12000);

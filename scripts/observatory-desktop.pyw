@@ -8,6 +8,9 @@ so it runs like a standalone desktop app without a browser tab or console.
 from __future__ import annotations
 
 import argparse
+import hashlib
+import time
+from urllib.parse import urlsplit, parse_qs
 import mimetypes
 import os
 import sys
@@ -16,17 +19,11 @@ import urllib.request
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 
+VERSION = "0.1.1"
 ROOT = Path(__file__).resolve().parent.parent
 DASHBOARD_DIR = ROOT / "dashboard"
 
-# Default to examples/ if no local sessions/ directory with .jsonl files exists.
-if not os.environ.get("OBSERVATORY_SESSIONS_DIR"):
-    local_sessions = ROOT / "sessions"
-    has_local = local_sessions.is_dir() and any(local_sessions.glob("*.jsonl"))
-    os.environ["OBSERVATORY_SESSIONS_DIR"] = str(
-        local_sessions if has_local else (ROOT / "examples")
-    )
-
+os.environ.setdefault("OBSERVATORY_SESSIONS_DIR", str(ROOT / "sessions"))
 sys.path.insert(0, str(DASHBOARD_DIR))
 import api_server  # noqa: E402
 
@@ -40,11 +37,76 @@ STATIC_FILES = {
 }
 
 
+def recording_id(path):
+    return hashlib.sha256(os.fsencode(path.resolve())).hexdigest()
+
+
+def recordings():
+    roots = {api_server.sessions_dir(): "Local"}
+    profiles = Path(os.environ.get("APPDATA", Path.home())) / "ModrinthApp" / "profiles"
+    for profile in profiles.glob("*"):
+        roots[profile / "observatory" / "sessions"] = profile.name
+    for game in known_games.copy():
+        roots[game / "observatory" / "sessions"] = game.name
+    rows = {}
+    for root, name in roots.items():
+        if not root.is_dir():
+            continue
+        for path in (*root.glob("*/events.jsonl"), *root.glob("*.jsonl")):
+            try:
+                if not path.resolve().is_relative_to(root.resolve()) or not path.is_file():
+                    continue
+                stat = path.stat()
+            except OSError:
+                continue
+            if not stat.st_size:
+                continue
+            key = recording_id(path)
+            label = path.parent.name if path.name == "events.jsonl" else path.stem
+            rows[key] = (path, dict(id=key, label=f"{name} · {label}", size=stat.st_size,
+                                    modified=stat.st_mtime_ns, recent=time.time()-stat.st_mtime < 8))
+    return rows
+
+
+known_games = set()
+
+
 class DesktopHandler(api_server.Handler):
     """Serves both static dashboard assets and /v1/* API routes on one origin."""
 
     def do_GET(self) -> None:  # noqa: N802
         path = self.path.split("?", 1)[0]
+        if path == "/v1/instances":
+            data = api_server.mc_detector.snapshot()
+            for instance in data["instances"]:
+                if instance.get("game_dir"):
+                    game = Path(instance["game_dir"])
+                    known_games.add(game)
+                    for session in instance.get("sessions", []):
+                        session["recording"] = recording_id(game / session["rel"])
+            return self._send(200, data)
+        if path == "/desktop/recordings":
+            rows = [row for _, row in recordings().values()]
+            return self._send(200, sorted(rows, key=lambda r: r["modified"], reverse=True))
+        if path == "/desktop/events":
+            query = parse_qs(urlsplit(self.path).query)
+            item = recordings().get(query.get("id", [""])[0])
+            if not item:
+                return self.send_error(404)
+            try:
+                offset = int(query.get("offset", ["0"])[0])
+                if not 0 <= offset <= item[1]["size"]:
+                    return self.send_error(400)
+                with item[0].open("rb") as stream:
+                    stream.seek(offset)
+                    chunk = stream.read(4 * 1024 * 1024)
+            except (OSError, ValueError):
+                return self.send_error(400)
+            # Leave a partial UTF-8 line for the next read.
+            end = chunk.rfind(b"\n") + 1
+            if not end and len(chunk) == 4 * 1024 * 1024:
+                return self.send_error(413)
+            return self._send(200, dict(offset=offset + end, text=chunk[:end].decode("utf8", "replace")))
         if path.startswith("/v1/"):
             super().do_GET()
             return
@@ -59,7 +121,7 @@ class DesktopHandler(api_server.Handler):
         ctype, _ = mimetypes.guess_type(str(target))
         data = target.read_bytes()
         if rel == "index.html":
-            html = data.decode("utf-8")
+            html = data.decode("utf-8").replace('<script src="app.js">', '<script src="app.js" data-desktop="1">')
             meta_tag = f'<meta name="observatory-token" content="{api_server.TOKEN}">\n'
             if "</head>" in html:
                 html = html.replace("</head>", f"{meta_tag}</head>", 1)
@@ -120,7 +182,7 @@ def main() -> int:
     ico = DASHBOARD_DIR / "app.ico"
     try:
         webview.create_window(
-            "Modpack Observatory",
+            f"Modpack Observatory {VERSION}",
             url,
             width=1360,
             height=860,

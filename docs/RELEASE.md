@@ -1,3 +1,16 @@
+# Modpack Observatory releases
+
+## Desktop 0.1.1 — 2026-12-13
+
+Fixed Windows console-free HTTP responses and replaced the desktop sample
+fallback with automatic recording discovery. The dashboard reads new
+complete JSONL lines every two seconds and keeps recorded sessions available
+after game exit. Forge and core remain at 0.1.0.
+
+### Verification
+
+Windows WebView2 tested with temporary live writes and a saved fixture. No live game validation.
+
 # Release — Modpack Observatory 0.1.0
 
 > Status 2026-12-09. This is a **pre-release (0.1.0)**: a working

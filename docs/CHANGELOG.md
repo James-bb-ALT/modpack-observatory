@@ -1,7 +1,11 @@
 # Changelog — Modpack Observatory
 
-All dates are real run dates (2026-12-09). Nothing is back-dated and
-no release date is promised for future versions.
+## Desktop 0.1.1 — 2026-12-13
+
+Fixed Windows console-free HTTP responses and replaced the desktop sample
+fallback with automatic recording discovery. The dashboard reads new
+complete JSONL lines every two seconds and keeps recorded sessions available
+after game exit. Forge and core remain at 0.1.0.
 
 ## 0.1.0 — 2026-12-09 (pre-release, uncommitted, not published)
 
