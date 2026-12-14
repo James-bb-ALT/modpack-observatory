@@ -326,12 +326,6 @@ function memStats(evs) {
   const suspects = evs.filter((e) => e.event_type === "memory.leak-suspect").map((e) => e.attributes || {});
   const lifecycle = evs.filter((e) => e.event_type === "memory.lifecycle" || (e.attributes && e.attributes.lifecycle));
   const retainedRows = Object.values(hist).flatMap((s) => Object.values(s)).filter((r) => r.retained !== null);
-  return { samples, heap, afterGc, slope: slope === null ? null : slope * 60, fitSamples: fit.length,
-    warmup, gcEvents, gcMs, gcOverhead: span > 0 ? gcMs / (span * 1000) * 100 : null,
-    hist, suspects, lifecycle, retainedRows,
-    allocMax: Math.max(0, ...samples.map((e) => num(e.attributes, "alloc_rate_mb_s", "alloc.rate_mb_s") || 0)),
-    rss: series("rss_mb", "rss.mb", "rss_used_mb"),
-    native: series("native_mb", "nonheap.used_mb"),
   const modHeapEvents = evs.filter((e) => e.event_type === "memory.mod_heap");
   let modHeap = [];
   if (modHeapEvents.length) {
@@ -341,10 +335,15 @@ function memStats(evs) {
       .map((e) => e.attributes || {})
       .sort((a, b) => (b.shallow_bytes || 0) - (a.shallow_bytes || 0));
   }
-  return {
+  return { samples, heap, afterGc, slope: slope === null ? null : slope * 60, fitSamples: fit.length,
+    warmup, gcEvents, gcMs, gcOverhead: span > 0 ? gcMs / (span * 1000) * 100 : null,
+    hist, suspects, lifecycle, retainedRows,
+    allocMax: Math.max(0, ...samples.map((e) => num(e.attributes, "alloc_rate_mb_s", "alloc.rate_mb_s") || 0)),
+    rss: series("rss_mb", "rss.mb", "rss_used_mb"),
+    native: series("native_mb", "nonheap.used_mb"),
     vram: series("vram_used_mb", "vram.used_mb"),
     direct: series("direct_buffer_mb", "direct.used_mb"),
-    modHeap,
+    modHeap };
 }
 
 function gpuStats(evs) {
