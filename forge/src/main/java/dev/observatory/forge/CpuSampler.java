@@ -177,7 +177,7 @@ public final class CpuSampler {
         return stack[0];
     }
 
-    private String resolveModId(String className) {
+    public String resolveModId(String className) {
         if (className == null) {
             return null;
         }

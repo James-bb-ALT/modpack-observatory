@@ -332,8 +332,19 @@ function memStats(evs) {
     allocMax: Math.max(0, ...samples.map((e) => num(e.attributes, "alloc_rate_mb_s", "alloc.rate_mb_s") || 0)),
     rss: series("rss_mb", "rss.mb", "rss_used_mb"),
     native: series("native_mb", "nonheap.used_mb"),
+  const modHeapEvents = evs.filter((e) => e.event_type === "memory.mod_heap");
+  let modHeap = [];
+  if (modHeapEvents.length) {
+    const latestSample = Math.max(...modHeapEvents.map((e) => (e.attributes && e.attributes.sample_id) || 0));
+    modHeap = modHeapEvents
+      .filter((e) => ((e.attributes && e.attributes.sample_id) || 0) === latestSample)
+      .map((e) => e.attributes || {})
+      .sort((a, b) => (b.shallow_bytes || 0) - (a.shallow_bytes || 0));
+  }
+  return {
     vram: series("vram_used_mb", "vram.used_mb"),
-    direct: series("direct_buffer_mb", "direct.used_mb") };
+    direct: series("direct_buffer_mb", "direct.used_mb"),
+    modHeap,
 }
 
 function gpuStats(evs) {
@@ -657,8 +668,13 @@ function renderMemory(s) {
         const b = m.hist.baseline[c.cls] || { instances: 0, shallow: 0 };
         return { cls: c.cls, dInst: c.instances - b.instances, dBytes: c.shallow - b.shallow, cur: c.shallow, retained: c.retained };
       }).sort((a, b) => b.dBytes - a.dBytes) : [];
+  const modHeapTotalBytes = m.modHeap.reduce((acc, r) => acc + (r.shallow_bytes || 0), 0);
+  const modHeapHtml = m.modHeap.length
+    ? `<table><tr><th>mod</th><th>shallow RAM (MB)</th><th>% do snapshot</th><th>instâncias</th><th>classes</th></tr>${m.modHeap.map((r) => `<tr><td><code>${esc(r.mod_id || "other")}</code></td><td>${fmt(r.shallow_mb, 2)} MB</td><td>${modHeapTotalBytes ? fmt(((r.shallow_bytes || 0) / modHeapTotalBytes) * 100, 1) + "%" : "—"}</td><td>${(r.instances || 0).toLocaleString()}</td><td>${r.classes || 0}</td></tr>`).join("")}</table>`
+    : `<p class="muted"><b>not measured</b> — esta sessão não tem eventos <code>memory.mod_heap</code> (coletados a cada 60s após 15s de warmup).</p>`;
   return `<div class="card"><h3>Memory — ${m.samples.length} samples · heap last ${fmt(heapVals.length ? heapVals[heapVals.length - 1] : null, 0)} MB (max ${fmt(heapVals.length ? maximum(heapVals) : null, 0)} MB)</h3>
     <p class="muted">Heap committed is NOT RSS, and heap used is NOT retained size. Categories are never summed across overlapping kinds. Warmup (first ${fmt(m.warmup, 0)} s) is excluded from the leak slope.</p></div>
+  <div class="card"><h3>RAM por Mod (Shallow Heap — <code>GC.class_histogram</code>)</h3>${modHeapHtml}</div>
   <div class="card"><h3>Heap / RSS / native / VRAM over time (MB)</h3><div id="memChart"></div></div>
   <div class="card"><h3>Post-GC live set (comparable samples only)</h3><div id="postGcChart"></div>
     <p>Post-GC slope: <b class="${slopeCls}">${slopeTxt}</b> · post-GC first ${fmt(m.afterGc.length ? m.afterGc[0][1] : null, 1)} MB → last ${fmt(m.afterGc.length ? m.afterGc[m.afterGc.length - 1][1] : null, 1)} MB</p>

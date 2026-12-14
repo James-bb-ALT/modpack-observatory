@@ -46,6 +46,7 @@ public final class ObservatoryMod {
 
     private final TickTracker tickTracker = new TickTracker();
     private final MemoryTracker memoryTracker = new MemoryTracker();
+    private final ModHeapSampler modHeapSampler = new ModHeapSampler();
     private final SessionRecorder recorder;
     private ModAttribution modIndex = new ModAttribution();
     private final Path gameDir;
@@ -332,6 +333,8 @@ public final class ObservatoryMod {
         }
         recorder.recordTickAggregate("server", tickTracker.serverSnapshot());
         recorder.recordMemoryAggregate(memoryTracker.snapshot());
+        modHeapSampler.maybeSampleAsync(cpuSampler::resolveModId,
+                entries -> recorder.recordModHeap(modHeapSampler.nextSampleId(), entries));
         worldgenTracker.recordAggregate();
         networkTracker.recordAggregate();
         ioTracker.recordAggregate();

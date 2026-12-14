@@ -296,6 +296,22 @@ public final class SessionRecorder {
         }
     }
 
+    /** Per-mod shallow heap breakdown from {@code DiagnosticCommand#gcClassHistogram}. */
+    public void recordModHeap(long sampleId, java.util.List<ModHeapSampler.ModHeapEntry> entries) {
+        if (!recording || entries == null || entries.isEmpty()) {
+            return;
+        }
+        for (ModHeapSampler.ModHeapEntry e : entries) {
+            emit("memory.mod_heap", "memory", null, null, Map.of(
+                    "sample_id", sampleId,
+                    "mod_id", e.modId(),
+                    "shallow_bytes", e.bytes(),
+                    "shallow_mb", Math.round((e.bytes() / (1024.0 * 1024.0)) * 100.0) / 100.0,
+                    "instances", e.instances(),
+                    "classes", e.classes()));
+        }
+    }
+
     private static void putMb(Map<String, Object> a, String key, double mb) {
         if (!Double.isNaN(mb) && !Double.isInfinite(mb)) {
             a.put(key, mb);
